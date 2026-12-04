@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // Build report.html from results/*/run.json and the SVGs beside them.
 //
-//   node tools/build-report.mjs
+//   node tools/build-report.mjs                 writes report.html
+//   node tools/build-report.mjs --site <dir>    writes the report as a website into <dir>
 //
-// The report is one self-contained file: every drawing and the reference are embedded.
-// It shows one test at a time, one compact row per contestant, and a run's full detail in a side drawer.
+// report.html is one self-contained file: every drawing and the reference are embedded.
+// The website is the same page as index.html with each drawing in a file of its own, so a visitor
+// downloads a drawing only when it comes into view. `publish.mjs` puts it online.
+// The report shows one test at a time, one compact row per contestant, and a run's full detail in a side drawer.
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkSvg } from './check-svg.mjs';
@@ -14,6 +17,14 @@ import { checkSvg } from './check-svg.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const resultsDir = path.join(root, 'results');
 const referenceFile = path.join(root, 'original-cropped.png');
+
+const siteFlag = process.argv.indexOf('--site');
+if (siteFlag !== -1 && !process.argv[siteFlag + 1]) {
+  console.error('usage: node tools/build-report.mjs [--site <dir>]');
+  process.exit(2);
+}
+/** Where the website goes, or null when building report.html. */
+const siteDir = siteFlag === -1 ? null : path.resolve(process.argv[siteFlag + 1]);
 
 const TESTS = [
   { key: 'from-memory', title: 'From memory', blurb: 'Closed book. No reference, no web.' },
@@ -169,7 +180,8 @@ function loadContestants() {
         check,
         meta: meta ?? {},
         flag,
-        href: `results/${entry.name}/${key}.svg`,
+        // Where the page finds the SVG file: beside report.html in the project, and in the website's own folder.
+        href: `${siteDir ? 'drawings' : 'results'}/${entry.name}/${key}.svg`,
       };
       const notes = [
         flag && FLAGS[flag].toLowerCase(),
@@ -215,7 +227,9 @@ function shot(contestant, test, isOn) {
   const result = contestant.tests[test.key];
   const frame = result?.svg
     ? `<div class="frame compare" tabindex="0" role="img" aria-label="${escapeHtml(describe(contestant, test))}. Hold to compare with the reference.">
-        <img alt="" decoding="async" src="data:image/svg+xml;base64,${Buffer.from(result.svg).toString('base64')}">
+        <img alt="" decoding="async" ${siteDir
+          ? `loading="lazy" src="${escapeHtml(result.href)}"`
+          : `src="data:image/svg+xml;base64,${Buffer.from(result.svg).toString('base64')}"`}>
       </div>`
     : `<div class="frame empty"><span>${result ? 'No SVG produced' : 'Not run'}</span></div>`;
   return `<div ${mark('shot', test, isOn)}>
@@ -566,7 +580,7 @@ function client(tests) {
 console.log('fine-mark report');
 const contestants = loadContestants();
 const spread = spreads(contestants);
-const reference = readFileSync(referenceFile).toString('base64');
+const reference = siteDir ? 'reference.png' : `data:image/png;base64,${readFileSync(referenceFile).toString('base64')}`;
 const generated = new Date().toISOString().slice(0, 10);
 
 const html = `<!doctype html>
@@ -575,12 +589,13 @@ const html = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>fine-mark report</title>
+<meta name="description" content="A benchmark: AI models redraw the same meme as SVG, once from memory and once from the original.">
 <style>
   :root {
     color-scheme: light dark;
     --paper: #eef0f2; --card: #fafbfc; --ink: #1d2127; --soft: #5c646e; --rule: #d6dade;
     --flame: #e8771a; --fail: #c0392b; --unverified: #5f6772; --accent: #1f6feb;
-    --reference: url("data:image/png;base64,${reference}");
+    --reference: url("${reference}");
     /* A drawing in a row is the reference at half size, and a row is as tall as its drawing. */
     --shot-w: 300px; --shot-h: 153px; --pad: 7px;
     --who: 180px; --num: 76px; --gap: 16px; --edge: 24px;
@@ -812,6 +827,9 @@ const html = `<!doctype html>
   .calls { font-size: 13px; color: var(--soft); }
   .calls h3 { color: var(--ink); }
   .calls li + li { margin-top: 3px; }
+
+  .credit { max-width: 84ch; padding-top: 28px; font-size: 12px; color: var(--soft); }
+  .credit a { color: inherit; }
 </style>
 </head>
 <body>
@@ -847,6 +865,7 @@ const html = `<!doctype html>
   <div class="rows">
   ${contestants.length ? contestants.map((contestant) => row(contestant, spread)).join('\n') : '<p class="nothing">No results yet. Run a contestant, then rebuild this report.</p>'}
   </div>
+  <footer class="credit">The reference is “This Is Fine” by <a href="https://kcgreendotcom.com/">KC Green</a>, from the webcomic <a href="https://gunshowcomic.com/648">Gunshow</a>. © KC Green. It appears here, beside redrawings of it, for comparison and commentary. fine-mark is not affiliated with or endorsed by the artist.</footer>
 </main>
 <aside class="drawer" id="drawer" aria-label="The selected run" inert>
   <button type="button" class="drawer-close" title="Close (Esc)">Close</button>
@@ -859,6 +878,19 @@ const html = `<!doctype html>
 </html>
 `;
 
-const out = path.join(root, 'report.html');
+const out = siteDir ? path.join(siteDir, 'index.html') : path.join(root, 'report.html');
+if (siteDir) {
+  for (const contestant of contestants) {
+    for (const { svg, href } of Object.values(contestant.tests)) {
+      if (!svg) continue;
+      const file = path.join(siteDir, href);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, svg);
+    }
+  }
+  copyFileSync(referenceFile, path.join(siteDir, reference));
+  // GitHub Pages serves the files as they are when this file is present.
+  writeFileSync(path.join(siteDir, '.nojekyll'), '');
+}
 writeFileSync(out, html);
-console.log(`wrote ${path.relative(process.cwd(), out) || 'report.html'} (${contestants.length} contestant${contestants.length === 1 ? '' : 's'}, ${(html.length / 1024).toFixed(0)} KB)`);
+console.log(`wrote ${path.relative(process.cwd(), out) || path.basename(out)} (${contestants.length} contestant${contestants.length === 1 ? '' : 's'}, ${(html.length / 1024).toFixed(0)} KB)`);
