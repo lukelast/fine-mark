@@ -30,6 +30,27 @@ const METHODS = {
 const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
+/** A contestant's own words. They come as light Markdown: paragraphs, bullet lists, **bold** and `code`. */
+function prose(text) {
+  const inline = (line) =>
+    escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const bullet = /^\s*[-*]\s+/;
+  const blocks = []; // runs of consecutive lines of one kind: a paragraph or a list
+  for (const line of text.trim().split('\n')) {
+    const last = blocks.at(-1);
+    if (!line.trim()) blocks.push(null);
+    else if (last && last.list === bullet.test(line)) last.lines.push(line);
+    else blocks.push({ list: bullet.test(line), lines: [line] });
+  }
+  return blocks
+    .filter(Boolean)
+    .map(({ list, lines }) =>
+      list
+        ? `<ul>${lines.map((line) => `<li>${inline(line.replace(bullet, ''))}</li>`).join('')}</ul>`
+        : `<p>${inline(lines.join(' '))}</p>`)
+    .join('');
+}
+
 function duration(seconds) {
   if (!Number.isFinite(seconds)) return null;
   const total = Math.round(seconds);
@@ -113,7 +134,18 @@ function loadContestants() {
     const index = EFFORT_ORDER.indexOf(String(effort).toLowerCase());
     return index === -1 ? EFFORT_ORDER.length : index;
   };
-  return contestants.sort((a, b) => a.label.localeCompare(b.label) || rank(a.effort) - rank(b.effort) || a.id.localeCompare(b.id));
+  // Cheapest from-memory run first; a run with no measured cost goes last.
+  const cost = (contestant) => {
+    const usd = contestant.tests['from-memory']?.meta.costUsd;
+    return Number.isFinite(usd) ? usd : Infinity;
+  };
+  return contestants.sort(
+    (a, b) =>
+      (cost(a) === cost(b) ? 0 : cost(a) - cost(b)) ||
+      a.label.localeCompare(b.label) ||
+      rank(a.effort) - rank(b.effort) ||
+      a.id.localeCompare(b.id),
+  );
 }
 
 function shot(contestant, test) {
@@ -133,7 +165,7 @@ function shot(contestant, test) {
   const explanation = typeof meta.explanation === 'string' && meta.explanation.trim()
     ? `<details class="explanation" open>
           <summary>How and why, in its own words</summary>
-          ${meta.explanation.trim().split(/\n\s*\n/).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('')}
+          ${prose(meta.explanation)}
         </details>`
     : '';
   const facts = [
@@ -263,7 +295,10 @@ const html = `<!doctype html>
   .notes { margin: 8px 0 0; font-size: 13px; color: var(--soft); max-width: 70ch; }
   .calls, .explanation { margin: 10px 0 0; font-size: 13px; color: var(--soft); max-width: 70ch; }
   .calls summary, .explanation summary { cursor: pointer; font-weight: 700; color: var(--ink); }
-  .explanation p { margin: 6px 0 0; padding-left: 12px; border-left: 2px solid var(--rule); }
+  .explanation p, .explanation ul { margin: 6px 0 0; border-left: 2px solid var(--rule); }
+  .explanation p { padding-left: 12px; }
+  .explanation ul { padding-left: 30px; }
+  .explanation code { font-size: 12px; }
   .calls ol { margin: 6px 0 0; padding-left: 22px; }
   .nothing { padding: 48px 0; color: var(--soft); }
 
@@ -282,7 +317,7 @@ const html = `<!doctype html>
     <div>
       <h1>fine<em>-</em>mark</h1>
       <p class="lede">AI agents redraw one meme as SVG, twice: once from memory alone, once with the original in front of them. Every run's tool calls are audited for cheating.</p>
-      <p class="stamp">${contestants.length} contestant${contestants.length === 1 ? '' : 's'} · generated ${generated}</p>
+      <p class="stamp">${contestants.length} contestant${contestants.length === 1 ? '' : 's'} · cheapest from-memory run first · generated ${generated}</p>
     </div>
     <figure class="original">
       <div class="frame reference" role="img" aria-label="The reference image"></div>
