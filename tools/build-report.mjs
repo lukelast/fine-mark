@@ -4,6 +4,7 @@
 //   node tools/build-report.mjs
 //
 // The report is one self-contained file: every drawing and the reference are embedded.
+// It shows one test at a time, one compact row per contestant, and a run's full detail in a side drawer.
 
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -26,15 +27,15 @@ const METHODS = {
   traced: { label: 'Traced', title: "A program turned the reference's pixels into the shapes" },
   'hand-drawn': { label: 'Hand-drawn', title: 'The contestant wrote the shapes itself' },
 };
-
 const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const bullet = /^\s*[-*]\s+/;
 
 /** A contestant's own words. They come as light Markdown: paragraphs, bullet lists, **bold** and `code`. */
 function prose(text) {
   const inline = (line) =>
     escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
-  const bullet = /^\s*[-*]\s+/;
   const blocks = []; // runs of consecutive lines of one kind: a paragraph or a list
   for (const line of text.trim().split('\n')) {
     const last = blocks.at(-1);
@@ -49,6 +50,18 @@ function prose(text) {
         ? `<ul>${lines.map((line) => `<li>${inline(line.replace(bullet, ''))}</li>`).join('')}</ul>`
         : `<p>${inline(lines.join(' '))}</p>`)
     .join('');
+}
+
+/** The same words as one plain run of text, for the excerpt a row shows. */
+function plain(text) {
+  return text
+    .trim()
+    .split('\n')
+    .map((line) => line.replace(bullet, '').trim())
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1');
 }
 
 function duration(seconds) {
@@ -74,16 +87,54 @@ function fileSize(bytes) {
   return bytes >= 1e4 ? `${Math.round(bytes / 1e3)} KB` : `${(bytes / 1e3).toFixed(1)} KB`;
 }
 
-function tokenFact(tokens) {
-  if (!tokens) return null;
-  // A harness that does not count cache writes or reasoning leaves them null.
-  const { input = 0, cacheRead = 0, cacheWrite, output = 0, reasoning } = tokens;
-  const written = cacheWrite == null ? '' : `, ${cacheWrite} cache write`;
-  const thought = reasoning == null ? '' : `, of which ${reasoning} reasoning`;
-  return {
-    text: `${count(input + cacheRead + (cacheWrite ?? 0))} in / ${count(output)} out`,
-    title: `Prompt tokens: ${input} uncached, ${cacheRead} cache read${written}. Output tokens: ${output}${thought}.`,
-  };
+const exact = (n) => n.toLocaleString('en-US');
+
+// The numbers every run has, one column each. `of` reads the value from a test result.
+const METRICS = [
+  { key: 'time', head: 'Time', title: 'Wall time from the task arriving to the final reply',
+    of: (result) => result.meta.durationSec, show: duration },
+  { key: 'cost', head: 'Cost', title: 'API list price of the tokens used',
+    of: (result) => result.meta.costUsd, show: money },
+  { key: 'out', head: 'Output', title: 'Output tokens, reasoning included',
+    of: (result) => result.meta.tokens?.output, show: count },
+  { key: 'calls', head: 'Calls', title: 'Tool calls made during the test',
+    of: (result) => result.meta.toolCalls, show: String },
+  { key: 'size', head: 'SVG size', title: 'Size of the SVG file',
+    of: (result) => result.bytes, show: fileSize },
+];
+
+/** A metric's value for one test result, or null when it was not measured. */
+function measure(metric, result) {
+  const value = result ? metric.of(result) : null;
+  return Number.isFinite(value) ? value : null;
+}
+
+/**
+ * Where every contestant stands, per test and metric: `values` holds the measured values in ascending
+ * order, and `place` puts a value between 0 and 1: 0 for the lowest, 1 for the highest, evenly between.
+ */
+function spreads(contestants) {
+  const spread = {};
+  for (const test of TESTS) {
+    spread[test.key] = {};
+    for (const metric of METRICS) {
+      const values = contestants
+        .map((contestant) => measure(metric, contestant.tests[test.key]))
+        .filter((value) => value !== null)
+        .sort((a, b) => a - b);
+      const low = values[0];
+      const high = values.at(-1);
+      const place = (value) => (high > low ? (value - low) / (high - low) : 1);
+      spread[test.key][metric.key] = { values, place };
+    }
+  }
+  return spread;
+}
+
+function ordinal(n) {
+  const tens = n % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${n}${suffix}`;
 }
 
 function loadContestants() {
@@ -112,7 +163,14 @@ function loadContestants() {
       const svg = existsSync(svgFile) ? readFileSync(svgFile, 'utf8') : null;
       const check = svg ? checkSvg(svg) : { violations: [], warnings: [] };
       const flag = meta?.cheated ? 'cheated' : !meta || meta.unaudited ? 'unaudited' : null;
-      tests[key] = { svg, check, meta: meta ?? {}, flag, href: `results/${entry.name}/${key}.svg` };
+      tests[key] = {
+        svg,
+        bytes: svg ? Buffer.byteLength(svg) : null,
+        check,
+        meta: meta ?? {},
+        flag,
+        href: `results/${entry.name}/${key}.svg`,
+      };
       const notes = [
         flag && FLAGS[flag].toLowerCase(),
         ...check.violations.map((v) => `violation: ${v}`),
@@ -130,102 +188,389 @@ function loadContestants() {
       tests,
     });
   }
-  const rank = (effort) => {
+  const effortRank = (effort) => {
     const index = EFFORT_ORDER.indexOf(String(effort).toLowerCase());
     return index === -1 ? EFFORT_ORDER.length : index;
   };
-  // Cheapest from-memory run first; a run with no measured cost goes last.
+  const byName = (a, b) =>
+    a.label.localeCompare(b.label) || effortRank(a.effort) - effortRank(b.effort) || a.id.localeCompare(b.id);
+  // `rank` is a contestant's place in name order: the report sorts by it, and breaks every tie with it.
+  contestants.sort(byName).forEach((contestant, index) => { contestant.rank = index; });
+  // The report opens on the cheapest from-memory run first; a run with no measured cost goes last.
   const cost = (contestant) => {
-    const usd = contestant.tests['from-memory']?.meta.costUsd;
+    const usd = contestant.tests[TESTS[0].key]?.meta.costUsd;
     return Number.isFinite(usd) ? usd : Infinity;
   };
-  return contestants.sort(
-    (a, b) =>
-      (cost(a) === cost(b) ? 0 : cost(a) - cost(b)) ||
-      a.label.localeCompare(b.label) ||
-      rank(a.effort) - rank(b.effort) ||
-      a.id.localeCompare(b.id),
-  );
+  return contestants.sort((a, b) => (cost(a) === cost(b) ? 0 : cost(a) - cost(b)) || a.rank - b.rank);
 }
 
-function shot(contestant, test) {
+// Everything that belongs to one test carries data-test, and the test on show also carries `on`.
+const mark = (name, test, isOn) => `class="${name}${isOn ? ' on' : ''}" data-test="${test.key}"`;
+
+function describe(contestant, test) {
+  return `${contestant.label}${contestant.effort ? ` (${contestant.effort})` : ''}, ${test.title.toLowerCase()}`;
+}
+
+function shot(contestant, test, isOn) {
   const result = contestant.tests[test.key];
-  if (!result) {
-    return `<div class="shot" data-test="${test.title}"><div class="frame empty"><span>Not run</span></div></div>`;
-  }
-  const { svg, check, meta, flag, href } = result;
-  const flagNote = flag === 'cheated' ? meta.cheated : meta.unaudited;
-  const alt = `${contestant.label} (${contestant.effort}), ${test.title.toLowerCase()}`;
-  const frame = svg
-    ? `<div class="frame compare" tabindex="0" role="img" aria-label="${escapeHtml(alt)}. Hold to compare with the reference.">
-        <img alt="" src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}">
+  const frame = result?.svg
+    ? `<div class="frame compare" tabindex="0" role="img" aria-label="${escapeHtml(describe(contestant, test))}. Hold to compare with the reference.">
+        <img alt="" decoding="async" src="data:image/svg+xml;base64,${Buffer.from(result.svg).toString('base64')}">
       </div>`
-    : `<div class="frame empty"><span>No SVG produced</span></div>`;
-  const method = meta.method ? (METHODS[meta.method] ?? { label: meta.method }) : null;
-  const explanation = typeof meta.explanation === 'string' && meta.explanation.trim()
-    ? `<details class="explanation" open>
-          <summary>How and why, in its own words</summary>
-          ${prose(meta.explanation)}
-        </details>`
-    : '';
-  const facts = [
-    duration(meta.durationSec),
-    Number.isFinite(meta.toolCalls) ? `${meta.toolCalls} tool calls` : null,
-    money(meta.costUsd) && { text: money(meta.costUsd), title: 'API list price of the tokens used' },
-    tokenFact(meta.tokens),
-    svg && { text: `${fileSize(Buffer.byteLength(svg))} SVG`, title: 'Size of the SVG file' },
-    meta.attempt > 1 ? `attempt ${meta.attempt}` : null,
-    meta.date,
+    : `<div class="frame empty"><span>${result ? 'No SVG produced' : 'Not run'}</span></div>`;
+  return `<div ${mark('shot', test, isOn)}>
+      ${frame}
+    </div>`;
+}
+
+/** The short labels beside a contestant's name: what went wrong, and what the reader must know before judging. */
+function chips(result) {
+  if (!result) return '';
+  const { flag, meta, check } = result;
+  return [
+    flag && `<span class="chip ${flag}">${FLAGS[flag]}</span>`,
+    check.violations.length &&
+      `<span class="chip cheated" title="${escapeHtml(check.violations.join('; '))}">Failed SVG check</span>`,
+    meta.caveat && `<span class="chip caveat" title="${escapeHtml(meta.caveat)}">Off brief</span>`,
   ]
     .filter(Boolean)
-    .map((fact) => (typeof fact === 'string' ? { text: fact } : fact));
-  const calls =
-    Array.isArray(meta.calls) && meta.calls.length
-      ? `<details class="calls"${meta.calls.length <= 8 ? ' open' : ''}>
-          <summary>What it did</summary>
-          <ol>${meta.calls.map((call) => `<li>${escapeHtml(call)}</li>`).join('')}</ol>
-        </details>`
-      : '';
+    .join('');
+}
+
+function numberCell(contestant, test, metric, spread, isOn) {
+  const value = measure(metric, contestant.tests[test.key]);
+  const attrs = `${mark('num', test, isOn)} data-k="${metric.key}" data-name="${escapeHtml(metric.head)}"`;
+  if (value === null) return `<div ${attrs} title="Not measured"><span class="val none">—</span></div>`;
+  const { values, place } = spread[test.key][metric.key];
+  const below = values.filter((other) => other < value).length;
+  const above = values.filter((other) => other > value).length;
+  const standing = below === 0 ? 'Lowest' : above === 0 ? 'Highest' : `${ordinal(below + 1)} lowest`;
+  const title = values.length > 1 ? ` title="${standing} of ${values.length}"` : '';
+  return `<div ${attrs}${title}><span class="val">${escapeHtml(metric.show(value))}</span><span class="meter"><i style="--p:${place(value).toFixed(4)}"></i></span></div>`;
+}
+
+/** What went wrong with a run, in full: the caveat, the audit's note and the SVG check's findings. */
+function findings(result) {
+  const { meta, flag, check } = result;
+  const flagNote = flag === 'cheated' ? meta.cheated : meta.unaudited;
   const problems = [
     ...check.violations.map((v) => `<li class="violation">SVG check: ${escapeHtml(v)}</li>`),
     ...check.warnings.map((w) => `<li class="warning">SVG check: ${escapeHtml(w)}</li>`),
   ].join('');
-  return `<figure class="shot" data-test="${test.title}">
-      ${frame}
-      <figcaption>
-        <p class="facts">
-          ${flag ? `<span class="badge ${flag}">${FLAGS[flag]}</span>` : ''}
-          ${method ? `<span class="tag"${method.title ? ` title="${escapeHtml(method.title)}"` : ''}>${escapeHtml(method.label)}</span>` : ''}
-          ${facts.map((fact) => `<span${fact.title ? ` title="${escapeHtml(fact.title)}"` : ''}>${escapeHtml(fact.text)}</span>`).join('')}
-          ${svg ? `<a href="${escapeHtml(href)}">Open SVG</a>` : ''}
-        </p>
-        ${problems ? `<ul class="problems">${problems}</ul>` : ''}
-        ${meta.caveat ? `<p class="caveat">${escapeHtml(meta.caveat)}</p>` : ''}
-        ${typeof flagNote === 'string' ? `<p class="notes">${escapeHtml(flagNote)}</p>` : ''}
-        ${explanation}
-        ${calls}
-      </figcaption>
-    </figure>`;
+  return [
+    meta.caveat ? `<p class="caveat">${escapeHtml(meta.caveat)}</p>` : '',
+    typeof flagNote === 'string' ? `<p class="flag-note">${escapeHtml(flagNote)}</p>` : '',
+    problems ? `<ul class="problems">${problems}</ul>` : '',
+  ].join('');
 }
 
-function row(contestant) {
-  return `<section class="row">
-    <header class="who">
+const explanationOf = (result) =>
+  typeof result.meta.explanation === 'string' && result.meta.explanation.trim() ? result.meta.explanation : null;
+
+function notes(contestant, test, isOn) {
+  const result = contestant.tests[test.key];
+  const explanation = result && explanationOf(result);
+  return `<div ${mark('notes', test, isOn)}>${result ? findings(result) : ''}${
+    explanation ? `<p class="excerpt">${escapeHtml(plain(explanation))}</p>` : ''
+  }</div>`;
+}
+
+/** Everything known about one run, for the drawer. The script fills in the drawing from the row's own. */
+function detail(contestant, test) {
+  const result = contestant.tests[test.key];
+  const head = `<header class="d-head">
       <h2>${escapeHtml(contestant.label)}</h2>
-      ${contestant.effort ? `<p class="effort">${escapeHtml(contestant.effort)}</p>` : ''}
-      <p class="via">${escapeHtml([contestant.provider, contestant.harness].filter(Boolean).join(' · '))}</p>
+      <p>${contestant.effort ? `<span class="effort">${escapeHtml(contestant.effort)}</span>` : ''}<span>${escapeHtml(test.title)}</span>${chips(result)}</p>
+    </header>`;
+  if (!result) return `${head}<p class="nothing">This test was not run.</p>`;
+  const { svg, bytes, meta, href } = result;
+  const frame = svg
+    ? `<div class="frame compare" tabindex="0" role="img" aria-label="${escapeHtml(describe(contestant, test))}. Hold to compare with the reference."><img alt=""></div>`
+    : `<div class="frame empty"><span>No SVG produced</span></div>`;
+  const method = meta.method ? (METHODS[meta.method] ?? { label: meta.method }) : null;
+  const uncounted = 'not counted by this harness';
+  const tokens = meta.tokens;
+  const facts = [
+    ['Time', duration(meta.durationSec)],
+    ['Cost', money(meta.costUsd) && `${money(meta.costUsd)}, the API list price of the tokens used`],
+    ['Tool calls', Number.isFinite(meta.toolCalls) ? exact(meta.toolCalls) : null],
+    // A harness that does not count cache writes or reasoning leaves them null.
+    ['Output tokens', tokens && `${exact(tokens.output ?? 0)}, ${
+      tokens.reasoning == null ? `reasoning ${uncounted}` : `of which ${exact(tokens.reasoning)} reasoning`}`],
+    ['Prompt tokens', tokens && `${exact((tokens.input ?? 0) + (tokens.cacheRead ?? 0) + (tokens.cacheWrite ?? 0))}: ${
+      exact(tokens.input ?? 0)} uncached, ${exact(tokens.cacheRead ?? 0)} cache read, ${
+      tokens.cacheWrite == null ? `cache writes ${uncounted}` : `${exact(tokens.cacheWrite)} cache write`}`],
+    ['SVG file', svg && `${fileSize(bytes)}. <a href="${escapeHtml(href)}">Open the SVG</a>`, true],
+    ['Method', method && (method.title ? `${method.label}: ${method.title.toLowerCase()}` : method.label)],
+    ['Attempt', meta.attempt > 1 ? String(meta.attempt) : null],
+    ['Date', meta.date],
+    ['Run through', [contestant.provider, contestant.harness].filter(Boolean).join(', ')],
+  ]
+    .filter(([, value]) => value)
+    .map(([term, value, isHtml]) => `<dt>${term}</dt><dd>${isHtml ? value : escapeHtml(value)}</dd>`)
+    .join('');
+  const explanation = explanationOf(result);
+  const calls = Array.isArray(meta.calls) && meta.calls.length ? meta.calls : null;
+  return `${head}
+    ${frame}
+    ${findings(result)}
+    <dl class="facts">${facts}</dl>
+    ${explanation ? `<section class="words"><h3>How and why, in its own words</h3>${prose(explanation)}</section>` : ''}
+    ${calls ? `<section class="calls"><h3>What it did</h3><ol>${calls.map((call) => `<li>${escapeHtml(call)}</li>`).join('')}</ol></section>` : ''}`;
+}
+
+function row(contestant, spread) {
+  const values = Object.fromEntries(
+    TESTS.map((test) => {
+      const result = contestant.tests[test.key];
+      return [test.key, Object.fromEntries(METRICS.map((metric) => [metric.key, measure(metric, result)]))];
+    }),
+  );
+  const each = (render) => TESTS.map((test, index) => render(test, index === 0)).join('\n    ');
+  return `<article class="row cols" data-id="${escapeHtml(contestant.id)}" data-rank="${contestant.rank}" data-vals="${escapeHtml(JSON.stringify(values))}">
+    <header class="who">
+      <h2><button type="button" class="name" aria-controls="drawer">${escapeHtml(contestant.label)}</button></h2>
+      <p class="sub">
+        ${contestant.effort ? `<span class="effort">${escapeHtml(contestant.effort)}</span>` : ''}
+        ${each((test, isOn) => `<span ${mark('marks', test, isOn)}>${chips(contestant.tests[test.key])}</span>`)}
+      </p>
     </header>
-    ${TESTS.map((test) => shot(contestant, test)).join('\n')}
-  </section>`;
+    ${each((test, isOn) => shot(contestant, test, isOn))}
+    ${each((test, isOn) => METRICS.map((metric) => numberCell(contestant, test, metric, spread, isOn)).join(''))}
+    ${each((test, isOn) => notes(contestant, test, isOn))}
+    ${TESTS.map((test) => `<template data-test="${test.key}">${detail(contestant, test)}</template>`).join('\n    ')}
+  </article>`;
+}
+
+/**
+ * The report's behaviour. It runs in the page, not here: its source is written into the report,
+ * so it may use only its argument and the page itself.
+ */
+function client(tests) {
+  const page = document.documentElement;
+  const list = document.querySelector('.rows');
+  const drawer = document.querySelector('.drawer');
+  const drawerBody = drawer.querySelector('.drawer-body');
+  const heads = [...document.querySelectorAll('.colhead[data-sort]')];
+  const sortKeys = new Set(heads.map((head) => head.dataset.sort));
+  const rows = [...list.querySelectorAll('.row')];
+  const values = new Map(rows.map((row) => [row, JSON.parse(row.dataset.vals)]));
+  const testKeys = Object.keys(tests);
+
+  // What the reader has chosen. Whatever differs from the defaults is kept in the URL hash, so a link restores it.
+  const defaults = { test: testKeys[0], layout: 'rows', sort: 'cost', by: testKeys[0], dir: 'asc', open: '' };
+  const state = { ...defaults };
+  let drawn = ''; // the run the drawer currently shows
+
+  const rowFor = (id) => rows.find((row) => row.dataset.id === id);
+
+  function readHash() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    Object.assign(state, defaults);
+    for (const key of Object.keys(defaults)) if (params.has(key)) state[key] = params.get(key);
+    if (!tests[state.test]) state.test = defaults.test;
+    if (!tests[state.by]) state.by = defaults.by;
+    if (!sortKeys.has(state.sort)) state.sort = defaults.sort;
+    if (state.layout !== 'grid') state.layout = 'rows';
+    if (state.dir !== 'desc') state.dir = 'asc';
+    if (!rowFor(state.open)) state.open = '';
+  }
+
+  function writeHash() {
+    const params = new URLSearchParams();
+    for (const key of Object.keys(defaults)) if (state[key] !== defaults[key]) params.set(key, state[key]);
+    const hash = params.toString();
+    const url = location.href.split('#')[0] + (hash ? '#' + hash : '');
+    if (url === location.href) return;
+    try {
+      history.replaceState(null, '', url);
+    } catch {
+      location.hash = hash;
+    }
+  }
+
+  // The order is set when a heading is clicked and then kept: switching tests leaves every
+  // contestant where it is, so a drawing can be compared with the one that replaces it.
+  function order() {
+    const sign = state.dir === 'desc' ? -1 : 1;
+    const rank = (row) => Number(row.dataset.rank);
+    const value = (row) => (state.sort === 'name' ? rank(row) : values.get(row)[state.by]?.[state.sort]) ?? null;
+    rows.sort((a, b) => {
+      const x = value(a);
+      const y = value(b);
+      if ((x === null) !== (y === null)) return x === null ? 1 : -1; // an unmeasured run always goes last
+      const difference = x === null ? 0 : x - y;
+      return difference * sign || rank(a) - rank(b);
+    });
+    if (rows.some((row, index) => list.children[index] !== row)) list.append(...rows);
+  }
+
+  function drawDrawer() {
+    const row = rowFor(state.open);
+    for (const each of rows) {
+      each.classList.toggle('is-selected', each === row);
+      each.querySelector('.name').setAttribute('aria-expanded', String(each === row));
+    }
+    page.classList.toggle('has-drawer', Boolean(row));
+    drawer.classList.toggle('is-open', Boolean(row));
+    drawer.inert = !row;
+    if (!row) return; // the last run stays in place while the drawer slides away
+    const run = state.open + ' ' + state.test;
+    if (run === drawn) return;
+    drawn = run;
+    drawerBody.replaceChildren(row.querySelector('template[data-test="' + state.test + '"]').content.cloneNode(true));
+    const drawing = row.querySelector('.shot[data-test="' + state.test + '"] img');
+    const large = drawerBody.querySelector('.frame img');
+    if (drawing && large) large.src = drawing.src;
+    drawerBody.scrollTop = 0;
+  }
+
+  function draw() {
+    page.dataset.layout = state.layout;
+    for (const element of list.querySelectorAll('[data-test]')) {
+      element.classList.toggle('on', element.dataset.test === state.test);
+    }
+    for (const input of document.querySelectorAll('.switch input')) input.checked = state[input.name] === input.value;
+    for (const head of heads) {
+      const key = head.dataset.sort;
+      // A heading shows the arrow only while the numbers under it are the ones the rows are ordered by.
+      if (key === state.sort && (key === 'name' || state.by === state.test)) head.dataset.dir = state.dir;
+      else delete head.dataset.dir;
+    }
+    drawDrawer();
+  }
+
+  function update() {
+    order();
+    draw();
+    writeHash();
+  }
+
+  function open(id, { reveal = false } = {}) {
+    state.open = id;
+    update();
+    if (reveal && id) rowFor(id).scrollIntoView({ block: 'nearest' });
+  }
+
+  function step(by) {
+    const index = rows.indexOf(rowFor(state.open));
+    if (index === -1) return;
+    open(rows[Math.min(rows.length - 1, Math.max(0, index + by))].dataset.id, { reveal: true });
+  }
+
+  function close() {
+    const row = rowFor(state.open);
+    open('');
+    if (row && drawer.contains(document.activeElement)) row.querySelector('.name').focus();
+  }
+
+  document.addEventListener('change', (event) => {
+    const input = event.target.closest('.switch input');
+    if (!input) return;
+    state[input.name] = input.value;
+    update();
+  });
+
+  for (const head of heads) {
+    head.addEventListener('click', () => {
+      const key = head.dataset.sort;
+      if (state.sort === key && (key === 'name' || state.by === state.test)) {
+        state.dir = state.dir === 'asc' ? 'desc' : 'asc';
+      } else {
+        Object.assign(state, { sort: key, by: state.test, dir: 'asc' });
+      }
+      update();
+    });
+  }
+
+  // Press and hold a drawing to see the reference in its place. In a row a short click opens the
+  // drawer instead, so there the reference waits a moment before it appears.
+  let holdTimer = 0;
+  let held = null;
+  let heldInRow = false;
+  function release() {
+    clearTimeout(holdTimer);
+    if (held) held.classList.remove('is-comparing');
+    held = null;
+  }
+  document.addEventListener('pointerdown', (event) => {
+    heldInRow = false;
+    const frame = event.target.closest('.frame.compare');
+    if (!frame || event.button !== 0) return;
+    const inRow = Boolean(frame.closest('.row'));
+    const show = () => {
+      held = frame;
+      heldInRow = inRow;
+      frame.classList.add('is-comparing');
+    };
+    if (inRow) holdTimer = setTimeout(show, 160);
+    else show();
+  });
+  for (const type of ['pointerup', 'pointercancel', 'dragstart', 'keyup']) document.addEventListener(type, release);
+  // Pressing a drawing moves focus to it, which must not end the hold: only the held drawing losing focus does.
+  document.addEventListener('focusout', (event) => {
+    if (event.target === held) release();
+  });
+  window.addEventListener('blur', release);
+
+  list.addEventListener('click', (event) => {
+    if (heldInRow) { // the end of a hold, not a click
+      heldInRow = false;
+      return;
+    }
+    if (event.target.closest('a')) return;
+    const row = event.target.closest('.row');
+    if (row) open(state.open === row.dataset.id ? '' : row.dataset.id);
+  });
+
+  drawer.querySelector('.drawer-close').addEventListener('click', close);
+
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const frame = event.target.closest('.frame.compare');
+    if (frame && (event.key === ' ' || event.key === 'Enter')) {
+      event.preventDefault();
+      held = frame;
+      frame.classList.add('is-comparing');
+      return;
+    }
+    const test = testKeys[Number(event.key) - 1];
+    if (test) {
+      state.test = test;
+      update();
+      return;
+    }
+    if (!state.open) return;
+    if (event.key === 'Escape') close();
+    if (event.target.closest('input')) return; // arrow keys move a focused switch
+    const by = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[event.key];
+    if (by) {
+      event.preventDefault();
+      step(by);
+    }
+  });
+
+  window.addEventListener('hashchange', () => {
+    readHash();
+    update();
+    if (state.open) rowFor(state.open).scrollIntoView({ block: 'nearest' });
+  });
+
+  readHash();
+  update();
+  if (state.open) rowFor(state.open).scrollIntoView({ block: 'nearest' });
+  // The rows scroll in their own pane; holding focus there lets the keyboard scroll them from the start.
+  document.querySelector('main').focus({ preventScroll: true });
 }
 
 console.log('fine-mark report');
 const contestants = loadContestants();
+const spread = spreads(contestants);
 const reference = readFileSync(referenceFile).toString('base64');
 const generated = new Date().toISOString().slice(0, 10);
 
 const html = `<!doctype html>
-<html lang="en">
+<html lang="en" data-layout="rows">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -233,133 +578,282 @@ const html = `<!doctype html>
 <style>
   :root {
     color-scheme: light dark;
-    --paper: #fbf4e4; --card: #fffdf7; --ink: #2b1d12; --soft: #7a6654; --rule: #e4d5b8;
-    --flame: #e8771a; --fail: #c0392b; --unverified: #8a7a55;
+    --paper: #eef0f2; --card: #fafbfc; --ink: #1d2127; --soft: #5c646e; --rule: #d6dade;
+    --flame: #e8771a; --fail: #c0392b; --unverified: #5f6772; --accent: #1f6feb;
     --reference: url("data:image/png;base64,${reference}");
+    /* A drawing in a row is the reference at half size, and a row is as tall as its drawing. */
+    --shot-w: 300px; --shot-h: 153px; --pad: 7px;
+    --who: 180px; --num: 76px; --gap: 16px; --edge: 24px;
+    /* The drawer takes everything the rows can spare: all but the name, the drawing and the numbers. */
+    --drawer: clamp(500px, calc(100vw - 960px), 900px);
+    --surface: var(--paper);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --paper: #1a130e; --card: #241a13; --ink: #f6ead5; --soft: #b39f88; --rule: #3b2c20;
-            --flame: #ff9a3d; --fail: #ff6f5e; --unverified: #b9a878; }
+    :root { --paper: #15171a; --card: #1e2125; --ink: #eceef1; --soft: #9aa2ad; --rule: #2f343a;
+            --flame: #ff9a3d; --fail: #ff6f5e; --unverified: #a3aab4; --accent: #6ea8ff; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink);
-         font: 15px/1.5 ui-rounded, "Segoe UI", system-ui, -apple-system, sans-serif; }
-  main { max-width: 1480px; margin: 0 auto; padding: 40px 24px 80px; }
-
-  .masthead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 32px; align-items: end;
-              padding-bottom: 32px; border-bottom: 3px solid var(--ink); }
-  h1 { margin: 0; font-size: clamp(40px, 6vw, 76px); line-height: 0.95; letter-spacing: -0.03em; font-weight: 800; }
-  h1 em { font-style: normal; color: var(--flame); }
-  .lede { max-width: 46ch; margin: 16px 0 0; font-size: 17px; color: var(--soft); }
-  .stamp { margin: 20px 0 0; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
-  .original { margin: 0; }
-  .original figcaption { margin-top: 8px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); }
+         font: 14px/1.45 ui-rounded, "Segoe UI", system-ui, -apple-system, sans-serif; }
+  main { padding: 0 var(--edge) 64px; }
+  main:focus-visible { outline: none; }
+  /* The rows scroll in their own pane, not with the page, so their scrollbar stays beside them when the drawer opens. */
+  @media (min-width: 1041px) {
+    html, body { height: 100%; overflow: hidden; }
+    main { height: 100%; overflow: hidden auto; }
+  }
+  /* A window too narrow for two panes gives the open drawer the only scrollbar. */
+  @media (max-width: 1040px) { html.has-drawer { overflow: hidden; } }
+  h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   .frame { position: relative; aspect-ratio: 600 / 306; background: #fff; border: 2px solid var(--ink);
            border-radius: 4px; overflow: hidden; }
   .frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
   .frame.reference, .frame.compare::after { background: #fff var(--reference) center / 100% 100% no-repeat; }
-  .frame.compare { cursor: zoom-in; outline-offset: 3px; user-select: none; -webkit-user-drag: none; }
+  .frame.compare { cursor: pointer; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
   .frame.compare img { pointer-events: none; }
   .frame.compare::after { content: ""; position: absolute; inset: 0; opacity: 0; }
   .frame.compare.is-comparing::after { opacity: 1; }
-  .frame.compare.is-comparing { border-color: var(--flame); }
+  .frame.compare.is-comparing { border-color: var(--accent); }
   .frame.empty { display: grid; place-items: center; background: transparent; border-style: dashed; border-color: var(--rule);
-                 color: var(--soft); }
+                 color: var(--soft); font-size: 13px; }
 
-  .columns, .row { display: grid; grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
-  .columns { position: sticky; top: 0; z-index: 2; padding: 14px 0 10px; background: var(--paper);
-             border-bottom: 1px solid var(--rule); }
-  .columns h3 { margin: 0; font-size: 17px; }
-  .columns p { margin: 0; font-size: 13px; color: var(--soft); }
-  .columns .side { align-self: end; }
-  .toggle-all { margin: 0 0 8px; padding: 2px 12px; border: 2px solid var(--ink); border-radius: 999px; background: transparent;
-                color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-  .toggle-all:hover, .toggle-all:focus-visible { background: var(--ink); color: var(--paper); }
-  .row { padding: 24px 0; border-bottom: 1px solid var(--rule); align-items: start; }
-  .who h2 { margin: 0; font-size: 22px; line-height: 1.15; letter-spacing: -0.01em; }
-  .effort { display: inline-block; margin: 8px 0 0; padding: 1px 10px; border: 2px solid var(--ink); border-radius: 999px;
-            font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-  .via { margin: 10px 0 0; font-size: 12px; color: var(--soft); overflow-wrap: anywhere; }
-
-  .shot { margin: 0; min-width: 0; }
-  .facts { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin: 10px 0 0; font-size: 13px; color: var(--soft); }
-  .facts a { color: inherit; }
-  .badge { padding: 1px 9px; border-radius: 3px; color: var(--paper); font-weight: 700; letter-spacing: 0.04em; }
-  .badge.cheated { background: var(--fail); } .badge.unaudited { background: var(--unverified); }
-  .tag { padding: 0 8px; border: 1.5px solid var(--ink); border-radius: 3px; color: var(--ink); font-weight: 700; letter-spacing: 0.04em; }
-  .problems { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+  .effort { padding: 0 8px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .chip { padding: 0 7px; border-radius: 3px; font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--paper); }
+  .chip.cheated { background: var(--fail); } .chip.unaudited { background: var(--unverified); }
+  .chip.caveat { background: var(--flame); color: #1d2127; }
+  .caveat:not(.chip) { padding: 4px 9px; border-left: 4px solid var(--flame); background: var(--card); font-weight: 600; }
+  .flag-note { color: var(--soft); }
+  .problems { padding-left: 18px; }
   .violation { color: var(--fail); } .warning { color: var(--unverified); }
-  .caveat { margin: 10px 0 0; padding: 6px 10px; border-left: 4px solid var(--flame); background: var(--card);
-            font-size: 13px; font-weight: 600; max-width: 70ch; }
-  .notes { margin: 8px 0 0; font-size: 13px; color: var(--soft); max-width: 70ch; }
-  .calls, .explanation { margin: 10px 0 0; font-size: 13px; color: var(--soft); max-width: 70ch; }
-  .calls summary, .explanation summary { cursor: pointer; font-weight: 700; color: var(--ink); }
-  .explanation p, .explanation ul { margin: 6px 0 0; border-left: 2px solid var(--rule); }
-  .explanation p { padding-left: 12px; }
-  .explanation ul { padding-left: 30px; }
-  .explanation code { font-size: 12px; }
-  .calls ol { margin: 6px 0 0; padding-left: 22px; }
   .nothing { padding: 48px 0; color: var(--soft); }
 
-  @media (max-width: 900px) {
-    .masthead { grid-template-columns: 1fr; }
-    .columns { grid-template-columns: 1fr; }
-    .columns > div:not(.side) { display: none; }
-    .row { grid-template-columns: 1fr; gap: 16px; }
-    .shot::before { content: attr(data-test); display: block; margin-bottom: 6px; font-weight: 700; }
+  /* A switch is a group of radio buttons drawn as one control. */
+  /* The frame is a shadow, not a border, so it and the chosen option share one edge at any display scaling. */
+  .switch { display: flex; border: 0; border-radius: 6px; box-shadow: inset 0 0 0 2px var(--ink); font-size: 13px; font-weight: 700; }
+  .switch label { position: relative; flex: 1; cursor: pointer; }
+  .switch input { position: absolute; inset: 0; margin: 0; opacity: 0; pointer-events: none; }
+  .switch span { display: flex; justify-content: space-between; gap: 12px; padding: 5px 12px; border-radius: 6px; white-space: nowrap; }
+  .switch kbd { font: inherit; font-weight: 400; opacity: 0.6; }
+  /* The chosen option is painted over the frame, corner for corner: clipping it inside leaves a seam between the two. */
+  .switch input:checked + span { background: var(--ink); color: var(--paper); }
+  .switch input:focus-visible + span { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .switch.tests { flex-direction: column; }
+
+  /* The heading is row zero: the reference sits in the drawing column, at the size of the drawings under it. */
+  .cols { display: grid; column-gap: var(--gap);
+          grid-template-columns: var(--who) var(--shot-w) repeat(${METRICS.length}, minmax(56px, var(--num))) minmax(0, 1fr); }
+  .head { position: sticky; top: 0; z-index: 3; margin: 0 calc(-1 * var(--edge)); padding: 8px var(--edge) 0;
+          grid-template-rows: var(--shot-h) auto; background: var(--paper); border-bottom: 3px solid var(--ink); }
+  .brand { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  h1 { font-size: 30px; line-height: 1; letter-spacing: -0.03em; font-weight: 800; }
+  h1 em { font-style: normal; color: var(--flame); }
+  .head > .reference { grid-area: 1 / 2; }
+  .about { grid-area: 1 / 3 / 2 / -1; display: flex; justify-content: space-between; gap: 24px; min-width: 0; overflow: hidden; }
+  .about > .said { min-width: 0; }
+  .lede { max-width: 54ch; font-size: 15px; line-height: 1.4; }
+  .hint { max-width: 62ch; margin-top: 8px; font-size: 13px; color: var(--soft); }
+  .tools { flex: none; display: flex; flex-direction: column; align-items: end; gap: 8px; text-align: right; }
+  .stamp { font-size: 12px; color: var(--soft); }
+  .colhead { grid-row: 2; grid-column: var(--col); justify-self: start; padding: 4px 0 5px; border: 0; background: none;
+             font-size: 12px; font-weight: 700; color: var(--soft); white-space: nowrap; }
+  button.colhead { cursor: pointer; }
+  button.colhead:hover, .colhead[data-dir] { color: var(--ink); }
+  .colhead[data-dir="asc"]::after { content: " ↑"; }
+  .colhead[data-dir="desc"]::after { content: " ↓"; }
+  [data-k="time"], [data-sort="time"] { --col: 3; } [data-k="cost"], [data-sort="cost"] { --col: 4; }
+  [data-k="out"], [data-sort="out"] { --col: 5; } [data-k="calls"], [data-sort="calls"] { --col: 6; }
+  [data-k="size"], [data-sort="size"] { --col: 7; }
+  [data-sort="name"] { --col: 1; } .colhead.cap { --col: 2; } .colhead.said-head { --col: -2; }
+
+  /* One contestant. Only the test on show takes part. */
+  .row { margin: 0 calc(-1 * var(--edge)); padding: var(--pad) var(--edge); border-bottom: 1px solid var(--rule);
+         background: var(--surface); cursor: pointer; scroll-margin-top: calc(var(--shot-h) + 48px); }
+  .row:hover, .row.is-selected { --surface: var(--card); }
+  .row > .num:not(.on), .row > .notes:not(.on), .marks:not(.on), .shot:not(.on) { display: none; }
+  .who { min-width: 0; }
+  .who h2 { font-size: 16px; line-height: 1.2; }
+  .name { padding: 0; border: 0; background: none; font-weight: 800; letter-spacing: -0.01em; text-align: left; cursor: pointer; }
+  .sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 5px; }
+  .marks { display: contents; }
+  .val { display: block; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .val.none { font-weight: 400; color: var(--soft); }
+  /* How far a value sits between the lowest and the highest contestant in this test. */
+  .meter { display: block; height: 4px; margin-top: 5px; border-radius: 2px; background: var(--rule); }
+  .meter i { display: block; width: max(4px, calc(var(--p) * 100%)); height: 100%; border-radius: 2px; background: var(--ink); }
+  .notes { font-size: 13px; color: var(--soft); }
+  .notes .caveat { color: var(--ink); }
+
+  html[data-layout="rows"] {
+    .row { height: calc(var(--shot-h) + 2 * var(--pad) + 1px); align-items: start; }
+    .row.is-selected { box-shadow: inset 5px 0 0 var(--ink); }
+    .row > * { grid-row: 1; }
+    .who { grid-column: 1; }
+    .shot.on { grid-column: 2; }
+    .num { grid-column: var(--col); grid-row: var(--line, 1); min-width: 0; padding-top: 1px; }
+    .notes { grid-column: -2 / -1; display: flex; flex-direction: column; gap: 6px; max-width: 68ch; max-height: var(--shot-h); overflow: hidden; }
+    .excerpt, .notes .caveat, .flag-note { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+    .excerpt { flex: none; -webkit-line-clamp: 7; }
+    .notes .caveat, .flag-note { flex: none; -webkit-line-clamp: 3; }
+    .notes:has(.caveat, .flag-note, .problems) .excerpt { -webkit-line-clamp: 3; }
+
+    @media (max-width: 1380px) {
+      --who: 156px; --num: 68px; --gap: 12px; --edge: 16px;
+    }
+    @media (max-width: 1180px) {
+      .notes, .said-head { display: none; }
+    }
+    /* The open drawer takes the words' column, and has them in full. */
+    @media (min-width: 1460px) {
+      &.has-drawer :is(.notes, .said-head) { display: none; }
+    }
+    /* Too narrow for a line of columns: the numbers gather beside the drawing, each under its own name. */
+    @media (max-width: 1040px) {
+      .head { position: static; grid-template-columns: minmax(0, var(--shot-w)) minmax(0, 1fr); grid-template-rows: auto auto;
+              row-gap: 12px; padding-bottom: 12px; }
+      .head > .colhead { display: none; }
+      .brand { grid-area: 1 / 1 / 2 / -1; }
+      .head > .reference { grid-area: 2 / 1; }
+      .about { grid-area: 2 / 2; flex-direction: column; justify-content: start; gap: 12px; }
+      .tools { align-items: start; text-align: left; }
+      .switch.tests { position: fixed; z-index: 4; left: 50%; bottom: 12px; transform: translateX(-50%); flex-direction: row;
+                      background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 4px var(--paper); }
+      .switch.tests kbd { display: none; }
+      main { padding-bottom: 88px; }
+      .row { height: auto; grid-template-columns: var(--shot-w) repeat(3, minmax(0, 1fr)); row-gap: 8px; padding-block: 12px; }
+      .who { grid-column: 2 / -1; }
+      .shot.on { grid-column: 1; grid-row: 1 / span 3; }
+      .num::before { content: attr(data-name); display: block; font-size: 11px; color: var(--soft); }
+      [data-k="time"] { --col: 2; --line: 2; } [data-k="cost"] { --col: 3; --line: 2; } [data-k="out"] { --col: 4; --line: 2; }
+      [data-k="calls"] { --col: 2; --line: 3; } [data-k="size"] { --col: 3; --line: 3; }
+    }
+    @media (max-width: 640px) {
+      .head { grid-template-columns: minmax(0, 1fr); }
+      .about { grid-area: 3 / 1; }
+      .row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .who { grid-column: 1 / -1; }
+      .shot.on { grid-column: 1 / -1; grid-row: 2; }
+      .notes { display: block; grid-column: 1 / -1; grid-row: 5; max-height: none; }
+      .notes > * + * { margin-top: 6px; }
+      .excerpt { -webkit-line-clamp: 3; }
+      [data-k="time"] { --col: 1; --line: 3; } [data-k="cost"] { --col: 2; --line: 3; } [data-k="out"] { --col: 3; --line: 3; }
+      [data-k="calls"] { --col: 1; --line: 4; } [data-k="size"] { --col: 2; --line: 4; }
+    }
   }
+
+  /* Drawings only, as many across as fit. Each is one card: the drawing, with its contestant named on the plate beneath. */
+  html[data-layout="grid"] {
+    .head { grid-template-columns: var(--who) var(--shot-w) minmax(0, 1fr); }
+    .head > .colhead:not(.cap) { display: none; }
+    .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 18px 14px; padding-top: 16px; }
+    .row { display: flex; flex-direction: column; margin: 0; padding: 0; border: 2px solid var(--ink); border-radius: 4px;
+           overflow: hidden; background: var(--card); }
+    .row > .num, .row > .notes { display: none; }
+    .row .frame { border: 0; border-radius: 0; }
+    .row:has(.is-comparing) { border-color: var(--accent); }
+    .row.is-selected { outline: 3px solid var(--ink); outline-offset: 2px; }
+    .who { order: 1; flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px;
+           padding: 7px 10px 8px; border-top: 2px solid var(--ink); }
+    .who h2 { font-size: 15px; }
+    .sub { margin: 0; }
+    @media (max-width: 1040px) {
+      .head { position: static; grid-template-columns: minmax(0, var(--shot-w)) minmax(0, 1fr); row-gap: 12px; padding-bottom: 12px;
+              grid-template-rows: auto auto; }
+      .head > .colhead { display: none; }
+      .brand { grid-area: 1 / 1 / 2 / -1; }
+      .head > .reference { grid-area: 2 / 1; }
+      .about { grid-area: 2 / 2; flex-direction: column; justify-content: start; gap: 12px; }
+      .tools { align-items: start; text-align: left; }
+      .hint { display: none; }
+    }
+    @media (max-width: 640px) {
+      .head { grid-template-columns: minmax(0, 1fr); }
+      .about { grid-area: 3 / 1; }
+    }
+  }
+
+  /* A run's full story. It takes the page's right side, and the page gives that side up. */
+  .drawer { position: fixed; inset: 0 0 0 auto; z-index: 5; width: min(var(--drawer), 100vw); display: flex; flex-direction: column;
+            background: var(--card); border-left: 3px solid var(--ink); transform: translateX(100%); visibility: hidden;
+            transition: transform 0.18s ease-out, visibility 0s 0.18s; }
+  .drawer.is-open { transform: none; visibility: visible; transition-delay: 0s; }
+  @media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
+  /* The page makes room for the drawer where it can do so without rearranging the rows; elsewhere the drawer lies over it. */
+  @media (min-width: 1460px) { html.has-drawer main { margin-right: var(--drawer); } }
+  @media (min-width: 1041px) { html[data-layout="grid"].has-drawer main { margin-right: var(--drawer); } }
+  @media (max-width: 2200px) { html.has-drawer .hint { display: none; } }
+  /* Beside the open drawer the grid is narrow: its heading drops the words and tucks the tools under the name. */
+  @media (max-width: 1459px) {
+    html[data-layout="grid"].has-drawer .said { display: none; }
+    html[data-layout="grid"].has-drawer .about { grid-area: 1 / 1; align-self: end; }
+    html[data-layout="grid"].has-drawer .tools { align-items: start; text-align: left; }
+  }
+  @media (max-width: 1180px) { .hint { display: none; } }
+  .drawer-close { position: absolute; top: 16px; right: 16px; z-index: 1; padding: 2px 10px; border: 2px solid var(--ink);
+                  border-radius: 6px; background: var(--card); font-size: 13px; font-weight: 700; cursor: pointer; }
+  .drawer-close:hover { background: var(--ink); color: var(--card); }
+  .d-head { padding-right: 76px; }
+  .drawer-body { flex: 1; overflow: auto; overscroll-behavior: contain; padding: 18px 20px 48px; }
+  .drawer-body > * + * { margin-top: 14px; }
+  .d-head h2 { font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 800; }
+  .d-head p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; font-weight: 700; }
+  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 13px; }
+  .facts dt { color: var(--soft); }
+  .facts dd { font-variant-numeric: tabular-nums; }
+  .facts a { color: inherit; }
+  .drawer h3 { font-size: 14px; font-weight: 800; }
+  .drawer section > * + * { margin-top: 8px; }
+  .words { max-width: 62ch; line-height: 1.55; }
+  .words ul, .calls ol { padding-left: 22px; }
+  .words code { font-size: 12px; }
+  .calls { font-size: 13px; color: var(--soft); }
+  .calls h3 { color: var(--ink); }
+  .calls li + li { margin-top: 3px; }
 </style>
 </head>
 <body>
-<main>
-  <div class="masthead">
-    <div>
+<main tabindex="-1">
+  <header class="head cols">
+    <div class="brand">
       <h1>fine<em>-</em>mark</h1>
-      <p class="lede">AI agents redraw one meme as SVG, twice: once from memory alone, once with the original in front of them. Every run's tool calls are audited for cheating.</p>
-      <p class="stamp">${contestants.length} contestant${contestants.length === 1 ? '' : 's'} · cheapest from-memory run first · generated ${generated}</p>
+      <fieldset class="switch tests">
+        <legend class="sr-only">Test to show</legend>
+        ${TESTS.map((test, index) => `<label title="${escapeHtml(test.blurb)}"><input type="radio" name="test" value="${test.key}"${index === 0 ? ' checked' : ''}><span>${escapeHtml(test.title)} <kbd>${index + 1}</kbd></span></label>`).join('\n        ')}
+      </fieldset>
     </div>
-    <figure class="original">
-      <div class="frame reference" role="img" aria-label="The reference image"></div>
-      <figcaption>The reference</figcaption>
-    </figure>
-  </div>
-
-  <div class="columns">
-    <div class="side">
-      <button type="button" class="toggle-all" hidden></button>
-      <p>Press and hold a drawing to see the reference in its place.</p>
+    <div class="frame reference" role="img" aria-label="The reference image"></div>
+    <div class="about">
+      <div class="said">
+        <p class="lede">Each AI contestant redraws the same meme as SVG in two tests: once from memory and once with the original to look at. We audit every tool call for cheating.</p>
+        <p class="hint">Click a contestant row for full details. Press and hold any drawing to swap in the original and compare. The bar under each number goes from empty for the lowest to full for the highest.</p>
+      </div>
+      <div class="tools">
+        <fieldset class="switch layouts">
+          <legend class="sr-only">Layout</legend>
+          <label><input type="radio" name="layout" value="rows" checked><span>Rows</span></label>
+          <label><input type="radio" name="layout" value="grid"><span>Grid</span></label>
+        </fieldset>
+        <p class="stamp">Generated ${generated}</p>
+      </div>
     </div>
-    ${TESTS.map((test) => `<div><h3>${test.title}</h3><p>${test.blurb}</p></div>`).join('\n    ')}
+    <button type="button" class="colhead" data-sort="name" title="Order by name">Contestant</button>
+    <span class="colhead cap">The reference</span>
+    ${METRICS.map((metric) => `<button type="button" class="colhead" data-sort="${metric.key}" title="${escapeHtml(metric.title)}">${escapeHtml(metric.head)}</button>`).join('\n    ')}
+    <span class="colhead said-head">In its own words</span>
+  </header>
+  <div class="rows">
+  ${contestants.length ? contestants.map((contestant) => row(contestant, spread)).join('\n') : '<p class="nothing">No results yet. Run a contestant, then rebuild this report.</p>'}
   </div>
-  ${contestants.length ? contestants.map(row).join('\n') : '<p class="nothing">No results yet. Run a contestant, then rebuild this report.</p>'}
 </main>
+<aside class="drawer" id="drawer" aria-label="The selected run" inert>
+  <button type="button" class="drawer-close" title="Close (Esc)">Close</button>
+  <div class="drawer-body"></div>
+</aside>
 <script>
-  for (const frame of document.querySelectorAll('.frame.compare')) {
-    const show = (on) => frame.classList.toggle('is-comparing', on);
-    frame.addEventListener('pointerdown', () => show(true));
-    for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) frame.addEventListener(type, () => show(false));
-    frame.addEventListener('keydown', (event) => {
-      if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); show(true); }
-    });
-    frame.addEventListener('keyup', () => show(false));
-  }
-
-  // One button opens or closes every "How and why" and "What it did" section at once.
-  const sections = [...document.querySelectorAll('details')];
-  const toggleAll = document.querySelector('.toggle-all');
-  if (sections.length) {
-    const anyOpen = () => sections.some((section) => section.open);
-    const label = () => { toggleAll.textContent = anyOpen() ? 'Collapse all' : 'Expand all'; };
-    toggleAll.hidden = false;
-    toggleAll.addEventListener('click', () => {
-      const open = !anyOpen();
-      for (const section of sections) section.open = open;
-      label();
-    });
-    for (const section of sections) section.addEventListener('toggle', label);
-    label();
-  }
+(${client.toString()})(${JSON.stringify(Object.fromEntries(TESTS.map((test) => [test.key, test.title])))});
 </script>
 </body>
 </html>

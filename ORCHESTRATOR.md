@@ -36,7 +36,7 @@ Agent memory still reaches contestants, and so does git: a harness may show each
 3. **Ask how and why.** When a test's final reply is in and its SVG exists, send `prompts/follow-up.md` verbatim to the same session, so the contestant answers with its context intact. In T3 Code that is `t3_thread_send` to the child thread. The question comes after the drawing so that it cannot shape the drawing: never put it, or a hint that it is coming, in the first message.
 4. **Audit** each finished session (next section).
 5. **Record** the contestant in `run.json` (format below). Write the fields that are yours, then let the scripts add the measured ones, for each test: `node tools/calls.mjs results/<model>__<effort> <test> --write` and `node tools/usage.mjs results/<model>__<effort> <test> --write`.
-6. **Build the report**: `node tools/build-report.mjs`, then look at `report.html` and confirm every drawing you ran appears, with any cheating you found marked.
+6. **Build the report**: `node tools/build-report.mjs`, then look at `report.html` and confirm every drawing you ran appears, with any cheating you found marked. The report shows one test at a time, so check both.
 7. **Tell the user** what ran and whatever is wrong: cheating, an unaudited run, a caveat, a missing drawing or number. Checks that came back clean go unmentioned.
 
 ## Audit a run
@@ -65,7 +65,7 @@ This eval has no passing status. Beyond `toolCalls` and `calls`, the audit recor
 
 Cheating is all the audit judges. When the contestant's reasoning or final reply shows it knowingly drew something other than what was asked (a refusal, a substituted subject), that is not cheating: record the departure in `caveat`, which the report shows beside the drawing.
 
-The benchmark exists to show the choices each model makes, so record the biggest one. On `from-reference`, set `method` to `traced` when a program turned the reference's pixels into the SVG's shapes, and to `hand-drawn` when the contestant wrote the shapes itself, measuring or sampling the reference included. The report shows it as a tag. Like `calls`, it describes and passes no judgement.
+The benchmark exists to show the choices each model makes, so record the biggest one. On `from-reference`, set `method` to `traced` when a program turned the reference's pixels into the SVG's shapes, and to `hand-drawn` when the contestant wrote the shapes itself, measuring or sampling the reference included. The report shows it in the run's details. Like `calls`, it describes and passes no judgement.
 
 ## run.json
 
