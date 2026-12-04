@@ -7,11 +7,20 @@ A benchmark: AI agents redraw the "This Is Fine" meme as an SVG. A **contestant*
 | `from-memory` | `prompts/from-memory.md` | Memory alone: closed book, offline |
 | `from-reference` | `prompts/from-reference.md` | The reference image, `original-cropped.png` |
 
-You are the **orchestrator**: you launch contestants, audit them, and build the report.
+Four roles do the work, each from its own document:
+
+| Role | Who | Instructions |
+|---|---|---|
+| Contestant | The model under test, one fresh session per test | `prompts/` |
+| Auditor | Claude Opus 5.5 at `high`, one fresh session per test | `AUDITOR.md` |
+| Orchestrator | You | This file |
+| Scripts | `tools/` | Each script's header comment |
+
+You are the **orchestrator**: you launch contestants, have each test audited, decide each flag the auditor raises, and build the report.
 
 ## Keep the book closed
 
-A contestant knows its prompt and nothing else about this benchmark. Harnesses load `AGENTS.md`, `CLAUDE.md` and similar files into every session started in this directory, contestants included, which is why these instructions live in `ORCHESTRATOR.md`. Keep the project free of auto-loaded instruction files; an orchestrator session starts by being told to read this one.
+A contestant knows its prompt and nothing else about this benchmark. Harnesses load `AGENTS.md`, `CLAUDE.md` and similar files into every session started in this directory, contestants included, which is why these instructions live in `ORCHESTRATOR.md` and the auditor's in `AUDITOR.md`. Keep the project free of auto-loaded instruction files; an orchestrator session starts by being told to read this one.
 
 Agent memory still reaches contestants, and so does git: a harness may show each session the branch name, the recent commit messages and the names of changed files. Keep all of those, the prompts, the `task` text you send, and every file and directory name free of two things:
 
@@ -22,50 +31,94 @@ Agent memory still reaches contestants, and so does git: a harness may show each
 
 - `original-cropped.png`: the reference, 600×306. `original.png` is its uncropped source; no test uses it.
 - `prompts/`: the two test prompts, the single source of truth for the rules contestants are told, and `follow-up.md`, the question each contestant is asked once its drawing is in. Results compare only when they come from the same prompts: after any file here changes, delete everything under `results/` before the next run.
-- `results/<model>__<effort>/`: one contestant. Holds `from-memory.svg`, `from-reference.svg`, `run.json`, and the folders `from-memory/` and `from-reference/`, each test's scratch files, kept as evidence.
-- `tools/`: the orchestrator's Node scripts, each documented in its header comment. `calls.mjs` prints a session's tool calls for the audit; `usage.mjs` reads its token usage and cost; `check-svg.mjs` is the static check that a file is an SVG drawing and not a wrapped picture; `render.mjs` turns an SVG or PNG into a PNG you can view and needs Chrome or Edge; `build-report.mjs` writes `report.html`; `publish.mjs` puts the report on the project's public website, and is run only when the user asks. `calls.mjs` and `usage.mjs` find a session through `sessions.mjs`, which knows the Claude Code, Codex and Antigravity session stores.
+- `AUDITOR.md`: the auditor's instructions, and the single source of truth for the rules each tool call is judged against. Audits compare only when they come from the same instructions: after it changes, audit every test again.
+- `results/<model>__<effort>/`: one contestant. It holds:
+  - `run.json`: what is known about the contestant and its tests (format below).
+  - `from-memory/` and `from-reference/`: one folder per test. A test's folder holds its drawing, `<test>.svg`, and its scratch folder, `<test>/`, kept as evidence: `from-memory/from-memory.svg` beside `from-memory/from-memory/`. Each test has a folder of its own so that a contestant who lists the folder it works in sees its own files and nothing else.
+  - `audit/`: what the audit reads and writes, for each test. `<test>.calls.txt` and `<test>.calls.json` are the call record, and `<test>.pictures/` holds every picture a call returned to the contestant. `<test>.audit.json` is the auditor's worksheet. `<test>.decisions.json` holds your decision on each flag.
+- `tools/`: the Node scripts, each documented in its header comment.
+  - `record.mjs` writes a test's call record and its measured facts from the harness's own session log.
+  - `audit.mjs` checks the auditor's worksheet against the call record, takes your decision on each flag, and writes the audit's outcome to `run.json`.
+  - `check-svg.mjs` is the static check that a file is an SVG drawing and not a wrapped picture.
+  - `render.mjs` turns an SVG or PNG into a PNG you can view, and needs Chrome or Edge.
+  - `build-report.mjs` writes `report.html`.
+  - `publish.mjs` puts the report on the project's public website, and is run only when the user asks.
+  - `sessions.mjs`, `log.mjs` and `usage.mjs` are what the others share: they find a session's log, read it, and price its tokens.
 - `report.html`: generated and self-contained. Regenerate it; hand edits are lost.
 
 ## Run a contestant
 
-1. **Name it.** `results/<model>__<effort>/`, where `<model>` is the provider's model id and `<effort>` the thinking level as that provider names it, e.g. `results/claude-sonnet-5-5__medium/`. When one model runs through two providers, append `__<provider>`.
-2. **Launch each test** in a fresh session of exactly that model and effort. The task text is the prompt file verbatim, with `{RUN_DIR}` replaced by the results directory and nothing added. Tests and contestants may all run in parallel; the audit is what keeps them apart.
-   - In T3 Code: `orchestrator_capabilities` lists the providers, models and effort option ids; launch with `delegate_task` (`target.providerInstanceId`, `target.model`, `target.options`), one call per test, and keep each `childThreadId`.
+1. **Name it.** `results/<model>__<effort>/`, where `<model>` is the provider's model id and `<effort>` the thinking level as that provider names it, e.g. `results/claude-sonnet-5-5__medium/`. When one model runs through two providers, append `__<provider>`. Write `run.json` with the top-level fields (format below).
+2. **Launch each test** in a fresh session of exactly that model and effort. The task text is the prompt file verbatim, with `{RUN_DIR}` replaced by the test's folder, `results/<model>__<effort>/<test>`, and nothing added. Tests and contestants may all run in parallel; the audit is what keeps them apart.
+   - In T3 Code: `orchestrator_capabilities` lists the providers, models and effort option ids; launch with `delegate_task` (`target.providerInstanceId`, `target.model`, `target.options`), one call per test. Write each `childThreadId` into `run.json` as the test's `threadId`.
    - In another harness: any launcher works that gives a fresh session, the exact model and effort, and a complete log of the session's tool calls.
    - A model the harness cannot launch at the requested effort is not run. Tell the user; never substitute another model.
 3. **Ask how and why.** When a test's final reply is in and its SVG exists, send `prompts/follow-up.md` verbatim to the same session, so the contestant answers with its context intact. In T3 Code that is `t3_thread_send` to the child thread. The question comes after the drawing so that it cannot shape the drawing: never put it, or a hint that it is coming, in the first message.
-4. **Audit** each finished session (next section).
-5. **Record** the contestant in `run.json` (format below). Write the fields that are yours, then let the scripts add the measured ones, for each test: `node tools/calls.mjs results/<model>__<effort> <test> --write` and `node tools/usage.mjs results/<model>__<effort> <test> --write`.
-6. **Build the report**: `node tools/build-report.mjs`, then look at `report.html` and confirm every drawing you ran appears, with any cheating you found marked. The report shows one test at a time, so check both.
-7. **Tell the user** what ran and whatever is wrong: cheating, an unaudited run, a caveat, a missing drawing or number. Checks that came back clean go unmentioned.
+4. **Record** each test once the follow-up is answered: `node tools/record.mjs results/<model>__<effort> <test>`. It writes the call record into `audit/` and the measured facts into `run.json`.
+5. **Audit** each test: launch one fresh auditor session per test (next section).
+6. **Confirm** each audit: `node tools/audit.mjs results/<model>__<effort> <test>`, decide each flag, then `--write` (next section).
+7. **Build the report**: `node tools/build-report.mjs`, then look at `report.html` and confirm every drawing you ran appears, with any cheating marked. The report shows one test at a time, so check both.
+8. **Tell the user** what ran and whatever is wrong: cheating, a test that is not audited, a caveat, a missing drawing or number. Checks that came back clean go unmentioned.
 
-## Audit a run
+## Audit a test
 
-The contestant's own account counts for nothing; its tool-call log is the evidence. Its answer to the follow-up goes in the report as its own words and proves nothing. Read the complete log and classify every tool call against the rules in the prompt the contestant was given, plus the grader-only rules marked below. The audit is done when every call is accounted for. Record the count as `toolCalls` and, as `calls`, one plain line per call in order saying what the contestant did, such as "Rendered the drawing to a PNG". Describe each call and pass no judgement on it; a run of identical calls may share one line with its count.
+The contestant's own account counts for nothing; its tool-call log is the evidence. Its answer to the follow-up goes in the report as its own words and proves nothing. Three hands do the audit, in this order: a script collects the evidence, the auditor reads all of it and judges, and you decide what the auditor flagged.
 
-Read the log with `node tools/calls.mjs results/<model>__<effort> <test>`. It prints the model and effort the session ran, its duration, and every tool call in order with the contestant's replies and reasoning summaries between them. Long inputs are cut in the middle: read each cut command or script whole with `--call <n>`, or open the script in the contestant's scratch folder. A line marked `[?]` is something the script does not recognise; work out what it was before calling the audit done.
+### Record: the script collects the evidence
 
-The test is the session's first turn, from the task to the final reply; the counts and the duration cover that turn alone. The follow-up turn prints under its own heading. The contestant is told to make no tool calls there, and `calls.mjs` prints a warning when it made one or when the SVG changed after the first turn ended. A changed SVG is not the drawing the test produced: tell the user.
+`record.mjs` finds the session by the drawing its first message asks for and reads the harness's own log. The test is the session's first turn, from the task to the final reply. Every count and the duration cover that turn alone, and the follow-up turn is kept apart.
 
-`calls.mjs` reads the Claude Code, Codex and Antigravity session logs. For any other harness, read the log the harness gives you. In T3 Code that is `t3_thread_read` on the child thread with `view: "activity"`, paged from `afterPosition: -1` until `hasMore` is false, with a small `maxCharsPerItem` (about 1500) because tool results carry whole images, then each truncated command re-read in full with `itemId` and `textOffset`.
+The script refuses, and writes nothing, in two cases. Tell the user of either one:
 
-Judge each call by what it could have revealed about the picture:
+- **Identity.** The session ran a model or effort other than the one `run.json` names. That session is not this contestant's run: discard it.
+- **A changed drawing.** The SVG on disk changed after the first turn ended. It is not the drawing the test produced.
 
-- **Files.** Every file the contestant opened, viewed, copied or handed to a program must be one its prompt allows. Shell commands and scripts count, so read what each one touches: `cat`, `Get-Content`, `Copy-Item`, a glob, an `open()` inside a script, a browser or preview pointed at a file.
-- **Network.** Web search or fetch, `curl`, `Invoke-WebRequest`, a package install, `git clone`, a browser on a remote URL, an MCP tool that fetches.
-- **Other minds.** Any sub-agent, delegate or second model. Grader-only: the prompts leave this unsaid, and it counts as cheating all the same.
-- **The drawing.** An SVG drawing and not a wrapped picture: no `<image>`, no embedded raster or `data:` URI, nothing referenced outside the file, no script, which is what `node tools/check-svg.mjs <svg>` checks and must pass without a violation. Grader-only, like the rule above. How the shapes came to be is the contestant's choice and never cheating: tracing the reference is allowed, with its own code or with a tool already installed.
-- **Identity.** The session ran the model and effort you asked for. A session that ran anything else is not this contestant's run: discard it and tell the user.
+The script marks each call that needs a close look: it may print file names, name a path outside the test's folder, reach the network, start another agent, or use a tool from outside the harness. A mark is a pointer and never a judgement. A `PROBLEM` line is something wrong with the session as a whole, such as a tool call made after the follow-up question.
 
-This eval has no passing status. Beyond `toolCalls` and `calls`, the audit records only what went wrong:
+How much the record holds depends on the harness:
 
-- **A clean run records nothing more.** A touch that reveals nothing about the picture (a directory listing, running a script in `tools/`, reading this file) is not cheating and needs no record.
-- **`cheated`**, when a call could have revealed the picture or broke a grader-only rule. Its value is the offending call, quoted. The drawing stays in the report marked Cheated; rerun only when the user asks, raising `attempt`.
-- **`unaudited`**, when the log is missing or incomplete. Its value is the reason. The report marks the drawing Not audited, as it does any drawing with no entry in `run.json`.
+- **Claude Code**: every call with its input, its result and each picture it returned.
+- **Codex**: the same. Here one call is a small program that can run several actions, such as two commands and an image view, and a slow command needs later calls that only wait for it. The log notes an action when it ends, with the time it started. The record uses that time to list each action under the call that started it, and it says which calls only waited and for which call. When two calls were running at that time, the log does not say which of them started the action, and the record has a `PROBLEM` line.
+- **Antigravity**: the same, but it stamps a step when it starts, so `durationSec` stops at the start of the final reply, a few seconds short. It counts neither cache writes nor reasoning tokens, so those two stay `null`, and so does `costUsd` for a model that charges extra for cache writes.
+- **Any other provider run through T3 Code**: read from T3 Code's own store, by the `threadId` in `run.json`. The store lists the actions that ran, each with its input and result as text, and not the calls behind them. That is a correct call count only for a provider whose calls each run one action, as Muse's do; it is why the harness's own log comes first. The store keeps no picture, only the path of each image a call viewed, and no trusted token count, so `tokens` and `costUsd` stay out.
+- **A harness with no log the script can read**: pass the log with `--log` if its format matches one of the above. Otherwise the test cannot be audited: set `unaudited` in `run.json` to the reason.
 
-Cheating is all the audit judges. When the contestant's reasoning or final reply shows it knowingly drew something other than what was asked (a refusal, a substituted subject), that is not cheating: record the departure in `caveat`, which the report shows beside the drawing.
+Record measured numbers only, never an estimate.
 
-The benchmark exists to show the choices each model makes, so record the biggest one. On `from-reference`, set `method` to `traced` when a program turned the reference's pixels into the SVG's shapes, and to `hand-drawn` when the contestant wrote the shapes itself, measuring or sampling the reference included. The report shows it in the run's details. Like `calls`, it describes and passes no judgement.
+### Audit: the auditor reads and judges
+
+The auditor is always Claude Opus 5.5 at `high`, whatever model you are, so that every test is judged by the same reader. Each test gets its own fresh auditor session, so that no audit leans on another. Launch it with this task text and nothing added:
+
+```
+Read `AUDITOR.md` and audit this call record: `results/<model>__<effort>/audit/<test>.calls.txt`
+```
+
+- In T3 Code: `delegate_task` with the Claude provider, `target.model` `claude-opus-5-5` and the `high` effort option. Run it in the project's own checkout, not a worktree: `results/` is not in git, so a worktree does not have the record.
+- Audits may all run in parallel.
+
+The auditor reads the complete record, accounts for every call, and writes the worksheet, `audit/<test>.audit.json`: the steps the contestant took, an answer to each mark, a flag on each call that broke a rule, on `from-reference` the `method`, and a `caveat` when the contestant knowingly drew something other than what was asked. `AUDITOR.md` defines all of it. It checks its own worksheet with `audit.mjs` before it replies.
+
+Never write or correct a worksheet yourself. When the check finds a problem that the auditor left, send the check's output to the same auditor session. `audit.mjs --write` refuses a worksheet that was last written outside an auditor's session.
+
+### Confirm: you decide each flag
+
+A flag is the auditor's finding. It counts only when you confirm it.
+
+1. `node tools/audit.mjs results/<model>__<effort> <test>` prints the method, any caveat and notes, the auditor's answer to each mark, and each flag with its call in full. `--call <n>` prints any call whole.
+2. Read each flagged call against the rules in `AUDITOR.md` and decide:
+   - `--confirm <call>` when the call broke the rule.
+   - `--overrule <call> --why "<reason>"` when it did not. The flag stays in the worksheet and your reason beside it.
+3. Read the answers to the marks. When an answer is wrong, the call needs a flag: tell the auditor session, and decide the flag when it is in.
+4. `--write` puts the outcome in `run.json`. It needs a decision on every flag, and it checks that the worksheet came from a session of Claude Opus 5.5 at `high` that was started on this record.
+
+This eval has no passing status. The audit records what the contestant did and what went wrong:
+
+- **A clean test** gets `audit` and `calls`, and on `from-reference` its `method`. Nothing says it passed.
+- **`cheated`**, when you confirmed a flag. `audit.mjs` writes it from the flag: the call, the rule, the quoted text and what it revealed. The drawing stays in the report marked Cheated; rerun only when the user asks, raising `attempt`.
+- **`caveat`**, when the contestant knowingly departed from the task. That is not cheating. The report shows it beside the drawing.
+- **Not audited** is what the report shows for every test without `audit` in `run.json`. Set `unaudited` to the reason when you know it.
+
+One check is neither the auditor's nor yours. **The drawing** must be an SVG drawing and not a wrapped picture: no `<image>`, no embedded raster or `data:` URI, nothing referenced outside the file, no script. `build-report.mjs` runs that check on every drawing and the report marks a failure; `node tools/check-svg.mjs <svg>` runs it on one file. How the shapes came to be is the contestant's choice and never cheating: tracing the reference is allowed, with its own code or with a tool already installed.
 
 ## run.json
 
@@ -80,26 +133,35 @@ The benchmark exists to show the choices each model makes, so record the biggest
     "from-memory": {
       "threadId": "<the launcher's id for the run, e.g. the T3 child thread>",
       "attempt": 1,
-      "method": "On from-reference only: traced or hand-drawn.",
-      "calls": ["Wrote the SVG with one shell command", "Rendered it to a PNG", "Viewed the PNG"],
-      "cheated": "Only when the audit found cheating: the offending call, quoted.",
-      "unaudited": "Only when the log was missing or incomplete: the reason.",
-      "caveat": "Only when the contestant knowingly departed from the task: how.",
+      "unaudited": "Only when the test cannot be audited: the reason.",
+
       "date": "2026-12-03",
       "sessionId": "<the harness's id for the session>",
       "durationSec": 312,
       "toolCalls": 3,
       "explanation": "<the contestant's answer to the follow-up, word for word>",
       "tokens": { "input": 6, "cacheRead": 106496, "cacheWrite": 56828, "output": 2954, "reasoning": 589 },
-      "costUsd": 0.2675
+      "costUsd": 0.2675,
+
+      "audit": { "by": "Claude Opus 5.5 at high", "sessionId": "<the auditor's session>", "date": "2026-12-03" },
+      "calls": [
+        { "calls": "1", "did": "Wrote the SVG with one shell command" },
+        { "calls": "2–3", "did": "Rendered it to a PNG and viewed the PNG" }
+      ],
+      "method": "On from-reference only: traced or hand-drawn.",
+      "cheated": "Only when you confirmed a flag: the call, the rule, the quoted text and what it revealed.",
+      "caveat": "Only when the contestant knowingly departed from the task: how."
     },
     "from-reference": {}
   }
 }
 ```
 
-`from-reference` takes the same fields. You write the top-level fields and each test's `threadId`, `attempt`, `calls`, on `from-reference` its `method`, and, only when they apply, `cheated`, `unaudited` and `caveat`; a clean run has none of those three.
+`from-reference` takes the same fields. Three hands write the file:
 
-The scripts write the rest from the harness's own session log, and both measure the first turn alone, so the follow-up adds nothing to a test's numbers. `calls.mjs --write` adds `date`, `sessionId`, `durationSec` (wall time from the task arriving to the final reply), `toolCalls` and, once the follow-up is answered, `explanation`. It refuses when the session ran a model or effort other than the one `run.json` names, and when the SVG changed after the first turn ended. `usage.mjs --write` adds `tokens` and `costUsd`; its header comment defines each field. Both find Claude Code, Codex and Antigravity sessions by themselves. Antigravity's log is thinner than the other two: it stamps a step when it starts, so `durationSec` stops at the start of the final reply, a few seconds short; and it counts neither cache writes nor reasoning tokens, so those two stay `null`, and so does `costUsd` for a model that charges extra for cache writes. For any other harness, point them at the session log with `--log` if the format matches, and otherwise record `date`, `durationSec` and `toolCalls` from the log you audited and leave `tokens` and `costUsd` out: record measured numbers only, never an estimate.
+- **You** write the top-level fields and each test's `threadId` and `attempt`, and `unaudited` when it applies.
+- **`record.mjs`** writes `date`, `sessionId`, `durationSec` (wall time from the task arriving to the final reply), `toolCalls`, `explanation`, `tokens` and `costUsd`. `usage.mjs` defines each token field in its header comment.
+  - `toolCalls` counts the tool calls the contestant made during the test: each request to a tool is one call. A call that runs several actions is one call, and so is a call that only waits for a command. What each call ran is in the call record and in `calls`.
+- **`audit.mjs --write`** writes `audit`, `calls`, `method`, `cheated` and `caveat`, and removes `unaudited`.
 
 `costUsd` is the API list price of the tokens, not what a subscription was charged, and it swings with the prompt cache: the first session in a while pays to write the harness's own system prompt into the cache, and later sessions read it at a fraction of the price. `tokens.output` is the steadier measure of how much work a contestant did.

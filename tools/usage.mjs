@@ -1,12 +1,6 @@
-#!/usr/bin/env node
 // Token usage and cost of one contestant session, read from the harness's own session log.
-//
-//   node tools/usage.mjs <results/contestant-dir> <from-memory|from-reference> [--write] [--log <file>] [--days 7]
-//
-// Finds the newest session whose opening message asks for <contestant-dir>/<test>.svg, looking in
-// the Claude Code, Codex and Antigravity session stores. --log names the session log directly instead.
-// It counts the test only, which is the session's first turn: the follow-up question's tokens are
-// left out. --write merges `tokens` and `costUsd` into the contestant's run.json.
+// Used by record.mjs. It counts the test only, which is the session's first turn: the follow-up
+// question's tokens are left out.
 //
 // tokens: `input` is uncached prompt tokens, `cacheRead` and `cacheWrite` are cached prompt tokens,
 // `output` is every generated token, and `reasoning` is the part of `output` spent thinking.
@@ -16,10 +10,10 @@
 // (FINEMARK_RATES overrides the path). It is null when the model is not in that table, and when the
 // model charges extra for cache writes that the log does not count.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { TESTS, claudeTurnOpener, fail, findSessionLog, jsonLines, parseArgs, splitAntigravityModel } from './sessions.mjs';
+import { claudeTurnOpener, jsonLines, splitAntigravityModel } from './sessions.mjs';
 
 // --- Claude Code ---
 
@@ -126,27 +120,9 @@ function antigravityUsage(file) {
   return { harness: 'Antigravity', models: [...models], tokens, costUsd: models.size === 1 ? priceFromRates([...models][0], tokens) : null };
 }
 
-// --- main ---
-
-const { positional, options } = parseArgs(process.argv.slice(2), { write: false });
-const [dirArg, test] = positional;
-if (!dirArg || !TESTS.includes(test)) {
-  fail('usage: node tools/usage.mjs <results/contestant-dir> <from-memory|from-reference> [--write] [--log <file>] [--days 7]');
-}
-const contestantDir = path.resolve(dirArg);
-const log = findSessionLog(contestantDir, test, options);
-
-const usage = claudeUsage(log) ?? codexUsage(log) ?? antigravityUsage(log);
-if (!usage) fail(`no token usage found in ${log}`);
-const costUsd = usage.costUsd == null ? null : Math.round(usage.costUsd * 10_000) / 10_000;
-console.log(JSON.stringify({ log, harness: usage.harness, models: usage.models, tokens: usage.tokens, costUsd }, null, 2));
-
-if (options.write) {
-  const runFile = path.join(contestantDir, 'run.json');
-  const run = existsSync(runFile) ? JSON.parse(readFileSync(runFile, 'utf8')) : {};
-  run.tests ??= {};
-  run.tests[test] = { ...run.tests[test], tokens: usage.tokens, costUsd };
-  writeFileSync(runFile, `${JSON.stringify(run, null, 2)}
-`);
-  console.log(`wrote tokens and costUsd for ${test} to ${path.relative(process.cwd(), runFile)}`);
+/** { harness, models, tokens, costUsd } for the first turn of the session in `log`, or null when the log counts no tokens. */
+export function readUsage(log) {
+  const usage = claudeUsage(log) ?? codexUsage(log) ?? antigravityUsage(log);
+  if (!usage) return null;
+  return { ...usage, costUsd: usage.costUsd == null ? null : Math.round(usage.costUsd * 10_000) / 10_000 };
 }

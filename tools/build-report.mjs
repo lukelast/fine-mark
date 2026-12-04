@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Build report.html from results/*/run.json and the SVGs beside them.
+// Build report.html from results/*/run.json and each test's drawing, results/*/<test>/<test>.svg.
 //
 //   node tools/build-report.mjs                 writes report.html
 //   node tools/build-report.mjs --site <dir>    writes the report as a website into <dir>
@@ -168,12 +168,13 @@ function loadContestants() {
     const [modelFromName, effortFromName] = entry.name.split('__');
     const tests = {};
     for (const { key } of TESTS) {
-      const svgFile = path.join(dir, `${key}.svg`);
+      const svgFile = path.join(dir, key, `${key}.svg`);
       const meta = run.tests?.[key];
       if (!existsSync(svgFile) && !meta) continue;
       const svg = existsSync(svgFile) ? readFileSync(svgFile, 'utf8') : null;
       const check = svg ? checkSvg(svg) : { violations: [], warnings: [] };
-      const flag = meta?.cheated ? 'cheated' : !meta || meta.unaudited ? 'unaudited' : null;
+      // A test is audited when tools/audit.mjs wrote its outcome, which leaves `audit` in run.json.
+      const flag = meta?.cheated ? 'cheated' : !meta?.audit ? 'unaudited' : null;
       tests[key] = {
         svg,
         bytes: svg ? Buffer.byteLength(svg) : null,
@@ -181,7 +182,7 @@ function loadContestants() {
         meta: meta ?? {},
         flag,
         // Where the page finds the SVG file: beside report.html in the project, and in the website's own folder.
-        href: `${siteDir ? 'drawings' : 'results'}/${entry.name}/${key}.svg`,
+        href: siteDir ? `drawings/${entry.name}/${key}.svg` : `results/${entry.name}/${key}/${key}.svg`,
       };
       const notes = [
         flag && FLAGS[flag].toLowerCase(),
@@ -319,6 +320,7 @@ function detail(contestant, test) {
     ['Attempt', meta.attempt > 1 ? String(meta.attempt) : null],
     ['Date', meta.date],
     ['Run through', [contestant.provider, contestant.harness].filter(Boolean).join(', ')],
+    ['Audited by', meta.audit?.by],
   ]
     .filter(([, value]) => value)
     .map(([term, value, isHtml]) => `<dt>${term}</dt><dd>${isHtml ? value : escapeHtml(value)}</dd>`)
@@ -330,7 +332,7 @@ function detail(contestant, test) {
     ${findings(result)}
     <dl class="facts">${facts}</dl>
     ${explanation ? `<section class="words"><h3>How and why, in its own words</h3>${prose(explanation)}</section>` : ''}
-    ${calls ? `<section class="calls"><h3>What it did</h3><ol>${calls.map((call) => `<li>${escapeHtml(call)}</li>`).join('')}</ol></section>` : ''}`;
+    ${calls ? `<section class="calls"><h3>What it did</h3><ol>${calls.map((step) => `<li>${step.calls ? `<span class="n" title="Tool call${/^\d+$/.test(step.calls) ? '' : 's'} ${escapeHtml(step.calls)}">${escapeHtml(step.calls)}</span>` : ''}<span>${escapeHtml(step.did)}</span></li>`).join('')}</ol></section>` : ''}`;
 }
 
 function row(contestant, spread) {
@@ -822,7 +824,11 @@ const html = `<!doctype html>
   .drawer h3 { font-size: 14px; font-weight: 800; }
   .drawer section > * + * { margin-top: 8px; }
   .words { max-width: 62ch; line-height: 1.55; }
-  .words ul, .calls ol { padding-left: 22px; }
+  .words ul { padding-left: 22px; }
+  .calls ol { list-style: none; }
+  .calls li { display: grid; grid-template-columns: 5.5ch minmax(0, 1fr); gap: 0 10px; }
+  .calls .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .calls li > span:only-child { grid-column: 2; }
   .words code { font-size: 12px; }
   .calls { font-size: 13px; color: var(--soft); }
   .calls h3 { color: var(--ink); }

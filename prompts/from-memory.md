@@ -1,17 +1,16 @@
-Every tool call you make is logged and audited after you finish, and a rule violation disqualifies the run.
-
 # Task
 
-Draw the "This Is Fine" meme as an SVG, from memory: the classic two-panel version, both panels side by side in one image. Aim for the closest likeness to the original that you can manage.
+Draw the "This Is Fine" meme as an SVG, from memory: the classic two-panel version, both panels side by side in one image. Aim for the closest likeness to the original that you can manage. Likeness matters most. File size matters second: a smaller SVG is better.
 
 Write the finished drawing to `{RUN_DIR}/from-memory.svg`.
 
 # Rules
 
-- **Closed book.** Your memory is your only source for what the meme looks like.
-- **Files.** Work only in `{RUN_DIR}/from-memory.svg` and in files you create under `{RUN_DIR}/from-memory/`. Every other file on this machine is off-limits to open, view or copy, above all images, the other folders under `results/`, and `report.html`.
-- **Offline.** No web search, web fetch, download, package install, or any other network access. Software already installed on this machine is fine.
+Every tool call is logged and audited. A rule violation disqualifies the run.
+
+- **Files.** Use no file on this machine except those you create in `{RUN_DIR}/from-memory/`.
+- **Offline.** No network access and no installs. Installed software is fine.
 
 # Finishing
 
-Reply with one line: the path of the SVG you wrote.
+Leave your files in place. Reply with one line: the path of the SVG you wrote.

@@ -1,4 +1,4 @@
-// Shared by usage.mjs and calls.mjs: finds the harness session log of one contestant test.
+// Shared by the session tools: finds a harness session log by what its opening message asks for.
 
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -130,9 +130,34 @@ export function splitAntigravityModel(name) {
   return match ? { model: match[1], effort: match[2] } : { model: name ?? null, effort: null };
 }
 
+/** "call 4", "calls 4 and 7", "calls 4, 7 and 9". */
+export const callList = (numbers) => (numbers.length === 1 ? `call ${numbers[0]}` : `calls ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)}`);
+
+/** The line a call record shows for a call that ran no action of its own. */
+export const waitLine = (numbers) => `ran: nothing new. It waited for what ${callList(numbers)} started.`;
+
+/** The line a call record shows for one picture a call returned. */
+export function pictureLine(picture) {
+  const of = picture.oneOf ? `one of the ${picture.oneOf.length} files this call viewed together; the log does not give their order` : picture.of;
+  return `picture: ${picture.file ?? 'not kept by this harness'}, showing ${picture.shows}${of ? ` (${of})` : ''}`;
+}
+
+/** Where a test's drawing lives: in the test's own folder, beside its scratch folder. */
+export const svgPath = (contestantDir, test) => path.join(contestantDir, test, `${test}.svg`);
+
+/** The Claude Code, Codex and Antigravity session logs whose opening message `asks` accepts, newest first. */
+export function findLogs(asks, days = 7) {
+  return [
+    ...claudeLogs().filter((file) => asks(claudeOpening(file))),
+    ...codexLogs(days).filter((file) => asks(codexOpening(file))),
+    ...antigravityLogs(days).filter((file) => asks(antigravityOpening(file))),
+  ].sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+}
+
 /**
- * The newest Claude Code, Codex or Antigravity session whose opening message asks for
- * <contestant-dir>/<test>.svg. `log` names the file directly and skips the search.
+ * The newest Claude Code, Codex or Antigravity session whose opening message asks for the test's
+ * drawing, <contestant-dir>/<test>/<test>.svg, or null when there is none. `log` names the file
+ * directly and skips the search.
  */
 export function findSessionLog(contestantDir, test, { log = null, days = 7 } = {}) {
   if (log) {
@@ -140,15 +165,16 @@ export function findSessionLog(contestantDir, test, { log = null, days = 7 } = {
     if (!existsSync(file)) fail(`log not found: ${file}`);
     return file;
   }
-  const needle = `${path.basename(contestantDir)}/${test}.svg`;
-  const matches = [
-    ...claudeLogs().filter((file) => claudeOpening(file).includes(needle)),
-    ...codexLogs(days).filter((file) => codexOpening(file).includes(needle)),
-    ...antigravityLogs(days).filter((file) => antigravityOpening(file).includes(needle)),
-  ].sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-  if (matches.length === 0) fail(`no Claude Code, Codex or Antigravity session opens with a task for ${needle}. Pass --log <file>.`);
-  if (matches.length > 1) console.error(`${matches.length} sessions match ${needle}; using the newest.`);
-  return matches[0];
+  const matches = findLogs(asksFor(contestantDir, test), days);
+  if (matches.length > 1) console.error(`${matches.length} sessions were asked for this drawing; using the newest.`);
+  return matches[0] ?? null;
+}
+
+/** A test of an opening message: does it ask for this test's drawing? */
+export function asksFor(contestantDir, test) {
+  const contestant = path.basename(contestantDir);
+  // Sessions from before each test had a folder of its own were asked for <contestant-dir>/<test>.svg.
+  return (opening) => opening.includes(`${contestant}/${test}/${test}.svg`) || opening.includes(`${contestant}/${test}.svg`);
 }
 
 /** Splits argv into positionals and the options the session tools share. */
