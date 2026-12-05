@@ -274,9 +274,9 @@ function antigravitySession(entries, log) {
       push({ kind: 'result', number: waiting.shift(), text: entry.media ? `${said} [image]` : said, pictures });
     } else if (entry.type === 'SYSTEM_MESSAGE') {
       push({ kind: 'system', text: entry.content });
-    } else if (/compact/i.test(entry.type ?? '')) {
-      // No log read so far holds a compaction, so its step is known by its name alone.
-      push({ kind: 'system', compaction: true, text: `Antigravity compacted the session's context here (${entry.type}).` });
+    } else if (entry.type === 'CHECKPOINT' && /^# Resuming from a compaction\b/.test(entry.content ?? '')) {
+      // The step's content is the harness's own summary of the session so far, which replaces the conversation.
+      push({ kind: 'system', compaction: true, text: 'Antigravity compacted the session\'s context here: its own summary replaced the conversation so far.' });
     } else push({ kind: 'unknown', text: `${entry.type}: ${JSON.stringify(entry)}` });
   }
   return session;
