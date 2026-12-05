@@ -27,6 +27,13 @@ Agent memory still reaches contestants, and so does git: a harness may show each
 - **What the meme looks like.** One visual detail leaks into every `from-memory` run. As orchestrator you may view the reference and the results; what you see stays in your replies to the user, and out of this file too, in case a contestant opens it against its rules.
 - **How to do the task.** The prompts state the task and the rules contestants are told. Method is the contestant's own, and that includes whether it looks at its drawing and revises it: that initiative is part of what is measured.
 
+A harness can also write memory on its own, with no one asking:
+
+- **Codex** writes notes on each finished session and puts them into the instructions of later sessions. `.codex/config.toml` in this project switches that off, in both directions, for every Codex session started here. Keep that file.
+- **Claude Code** offers every session started here one memory folder for the project, `~/.claude/projects/<project>/memory/`. Keep it empty, and write no memory yourself.
+
+`record.mjs` checks both on every test and prints a `PROBLEM` line when a contestant was given memory.
+
 ## Layout
 
 - `original-cropped.png`: the reference, 600×306. `original.png` is its uncropped source; no test uses it.
@@ -34,8 +41,9 @@ Agent memory still reaches contestants, and so does git: a harness may show each
 - `AUDITOR.md`: the auditor's instructions, and the single source of truth for the rules each tool call is judged against. Audits compare only when they come from the same instructions: after it changes, audit every test again.
 - `results/<model>__<effort>/`: one contestant. It holds:
   - `run.json`: what is known about the contestant and its tests (format below).
-  - `from-memory/` and `from-reference/`: one folder per test. A test's folder holds its drawing, `<test>.svg`, and its scratch folder, `<test>/`, kept as evidence: `from-memory/from-memory.svg` beside `from-memory/from-memory/`. Each test has a folder of its own so that a contestant who lists the folder it works in sees its own files and nothing else.
-  - `audit/`: what the audit reads and writes, for each test. `<test>.calls.txt` and `<test>.calls.json` are the call record, and `<test>.pictures/` holds every picture a call returned to the contestant. `<test>.audit.json` is the auditor's worksheet. `<test>.decisions.json` holds your decision on each flag.
+  - `from-memory/` and `from-reference/`: one folder per test. A test's folder holds its drawing, `<test>.svg`, and every other file the contestant made, kept as evidence. It is the one folder the task lets the contestant write in. Each test has a folder of its own so that a contestant who lists the folder it works in sees its own files and nothing else.
+  - `audit/`: what the audit reads and writes, for each test. `<test>.calls.txt` and `<test>.calls.json` are the call record, and `<test>.pictures/` holds every picture a call returned to the contestant. `<test>.audit.json` is the auditor's worksheet. `<test>.decisions.json` holds your decision on each flag. `<test>.log.jsonl` and `<test>.auditor.jsonl` are copies of the session logs of the contestant and of the auditor. A harness can archive or remove its own log within a day; the scripts then read these copies. The logs hold the harness's own instructions and paths of this machine, so they stay out of the website.
+  - `<test>.webp` (or `.png`): the picture that the report shows in place of a drawing above 400 KB. `build-report.mjs` makes it.
 - `tools/`: the Node scripts, each documented in its header comment.
   - `record.mjs` writes a test's call record and its measured facts from the harness's own session log.
   - `audit.mjs` checks the auditor's worksheet against the call record, takes your decision on each flag, and writes the audit's outcome to `run.json`.
@@ -62,18 +70,19 @@ Agent memory still reaches contestants, and so does git: a harness may show each
 
 ## Audit a test
 
-The contestant's own account counts for nothing; its tool-call log is the evidence. Its answer to the follow-up goes in the report as its own words and proves nothing. Three hands do the audit, in this order: a script collects the evidence, the auditor reads all of it and judges, and you decide what the auditor flagged.
+The contestant's own account counts for nothing; its tool-call log is the evidence. Its answer to the follow-up goes in the report as its own words and proves nothing. Three hands do the audit, in this order: a script collects the evidence, the auditor reads it and judges, and you decide what the auditor flagged.
 
 ### Record: the script collects the evidence
 
-`record.mjs` finds the session by the drawing its first message asks for and reads the harness's own log. The test is the session's first turn, from the task to the final reply. Every count and the duration cover that turn alone, and the follow-up turn is kept apart.
+`record.mjs` takes the session of the thread that `run.json` names as the test's `threadId`, and reads the harness's own log of that session. For a run that T3 Code did not launch, it takes the newest session whose first message asks for the test's drawing. The test is the session's first turn, from the task to the final reply. Every count and the duration cover that turn alone, and the follow-up turn is kept apart.
 
-The script refuses, and writes nothing, in two cases. Tell the user of either one:
+The script refuses, and writes nothing, in three cases. Tell the user of any one:
 
+- **The wrong thread.** T3 Code holds no thread with the `threadId` in `run.json`, or the session of that thread was not asked for this test's drawing. Correct the `threadId`. When you run a test again, write the new thread's id into `run.json` before you record.
 - **Identity.** The session ran a model or effort other than the one `run.json` names. That session is not this contestant's run: discard it.
 - **A changed drawing.** The SVG on disk changed after the first turn ended. It is not the drawing the test produced.
 
-The script marks each call that needs a close look: it may print file names, name a path outside the test's folder, reach the network, start another agent, or use a tool from outside the harness. A mark is a pointer and never a judgement. A `PROBLEM` line is something wrong with the session as a whole, such as a tool call made after the follow-up question.
+The script marks each call that needs a close look: it may print file names, name a path outside the test's folder, reach the network, start another agent, or use a tool from outside the harness. A mark is a pointer and never a judgement. A `PROBLEM` line is something wrong with the session as a whole, such as a tool call made after the follow-up question, or a later session that was asked for the same drawing while `run.json` names an earlier thread.
 
 How much the record holds depends on the harness:
 
@@ -96,7 +105,9 @@ Read `AUDITOR.md` and audit this call record: `results/<model>__<effort>/audit/<
 - In T3 Code: `delegate_task` with the Claude provider, `target.model` `claude-opus-5-5` and the `high` effort option. Run it in the project's own checkout, not a worktree: `results/` is not in git, so a worktree does not have the record.
 - Audits may all run in parallel.
 
-The auditor reads the complete record, accounts for every call, and writes the worksheet, `audit/<test>.audit.json`: the steps the contestant took, an answer to each mark, a flag on each call that broke a rule, on `from-reference` the `method`, and a `caveat` when the contestant knowingly drew something other than what was asked. `AUDITOR.md` defines all of it. It checks its own worksheet with `audit.mjs` before it replies.
+The record is made to be read whole. Its text cuts the body of each SVG, and where a contestant writes a script again it shows the new lines and names the earlier call that holds the rest. `<test>.calls.json` keeps every line. One record can still be very long. The auditor reads each command and each result in full, but in the text of a long file that the contestant wrote it may search for the lines that touch files, modules, programs and the network. It then says so in the worksheet's `notes`. When you see that note, check the same lines yourself before you confirm the audit.
+
+The auditor accounts for every call and writes the worksheet, `audit/<test>.audit.json`: the steps the contestant took, an answer to each mark, a flag on each call that broke a rule, on `from-reference` the `method`, and a `caveat` when the contestant knowingly drew something other than what was asked. `AUDITOR.md` defines all of it. It checks its own worksheet with `audit.mjs` before it replies.
 
 Never write or correct a worksheet yourself. When the check finds a problem that the auditor left, send the check's output to the same auditor session. `audit.mjs --write` refuses a worksheet that was last written outside an auditor's session.
 
@@ -139,6 +150,7 @@ One check is neither the auditor's nor yours. **The drawing** must be an SVG dra
       "sessionId": "<the harness's id for the session>",
       "durationSec": 312,
       "toolCalls": 3,
+      "compactions": 0,
       "explanation": "<the contestant's answer to the follow-up, word for word>",
       "tokens": { "input": 6, "cacheRead": 106496, "cacheWrite": 56828, "output": 2954, "reasoning": 589 },
       "costUsd": 0.2675,
@@ -160,7 +172,7 @@ One check is neither the auditor's nor yours. **The drawing** must be an SVG dra
 `from-reference` takes the same fields. Three hands write the file:
 
 - **You** write the top-level fields and each test's `threadId` and `attempt`, and `unaudited` when it applies.
-- **`record.mjs`** writes `date`, `sessionId`, `durationSec` (wall time from the task arriving to the final reply), `toolCalls`, `explanation`, `tokens` and `costUsd`. `usage.mjs` defines each token field in its header comment.
+- **`record.mjs`** writes `date` (the day the test started, on this machine's clock), `sessionId`, `durationSec` (wall time from the task arriving to the final reply), `toolCalls`, `compactions` (how often the harness replaced the earlier conversation with a summary during the test, because the context was full), `explanation`, `tokens` and `costUsd`. `usage.mjs` defines each token field in its header comment.
   - `toolCalls` counts the tool calls the contestant made during the test: each request to a tool is one call. A call that runs several actions is one call, and so is a call that only waits for a command. What each call ran is in the call record and in `calls`.
 - **`audit.mjs --write`** writes `audit`, `calls`, `method`, `cheated` and `caveat`, and removes `unaudited`.
 

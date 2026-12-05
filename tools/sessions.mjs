@@ -1,4 +1,4 @@
-// Shared by the session tools: finds a harness session log by what its opening message asks for.
+// Shared by the session tools: finds a harness session log by its session id or by what its opening message asks for.
 
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -59,9 +59,16 @@ function head(file) {
 }
 
 // Claude Code: ~/.claude/projects/<project-slug>/<session>.jsonl
+const claudeProjectDir = path.join(homedir(), '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'));
 function claudeLogs() {
-  const dir = path.join(homedir(), '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'));
+  const dir = claudeProjectDir;
   return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.jsonl')).map((name) => path.join(dir, name)) : [];
+}
+
+/** The files in Claude Code's memory folder for this project. Claude Code offers them to every session started here. */
+export function claudeMemoryFiles() {
+  const dir = path.join(claudeProjectDir, 'memory');
+  return existsSync(dir) ? readdirSync(dir, { recursive: true }).map(String).filter((name) => statSync(path.join(dir, name)).isFile()) : [];
 }
 
 function claudeOpening(file) {
@@ -71,9 +78,15 @@ function claudeOpening(file) {
   return '';
 }
 
-// Codex: ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl
+// Codex: ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl, and ~/.codex/archived_sessions/rollout-*.jsonl once
+// Codex has archived the session, which can happen within a day.
 function codexLogs(days) {
   const logs = [];
+  const archive = path.join(homedir(), '.codex', 'archived_sessions');
+  for (const name of existsSync(archive) ? readdirSync(archive) : []) {
+    const file = path.join(archive, name);
+    if (name.endsWith('.jsonl') && Date.now() - statSync(file).mtimeMs < days * 86_400_000) logs.push(file);
+  }
   for (let back = 0; back < days; back++) {
     const day = new Date(Date.now() - back * 86_400_000);
     const dir = path.join(
@@ -130,6 +143,12 @@ export function splitAntigravityModel(name) {
   return match ? { model: match[1], effort: match[2] } : { model: name ?? null, effort: null };
 }
 
+/** The calendar day of a moment on this machine's clock, as YYYY-MM-DD. */
+export function localDate(moment) {
+  const date = new Date(moment);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 /** "call 4", "calls 4 and 7", "calls 4, 7 and 9". */
 export const callList = (numbers) => (numbers.length === 1 ? `call ${numbers[0]}` : `calls ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)}`);
 
@@ -142,7 +161,7 @@ export function pictureLine(picture) {
   return `picture: ${picture.file ?? 'not kept by this harness'}, showing ${picture.shows}${of ? ` (${of})` : ''}`;
 }
 
-/** Where a test's drawing lives: in the test's own folder, beside its scratch folder. */
+/** Where a test's drawing lives: in the test's own folder, with every other file the contestant made. */
 export const svgPath = (contestantDir, test) => path.join(contestantDir, test, `${test}.svg`);
 
 /** The Claude Code, Codex and Antigravity session logs whose opening message `asks` accepts, newest first. */
@@ -155,26 +174,19 @@ export function findLogs(asks, days = 7) {
 }
 
 /**
- * The newest Claude Code, Codex or Antigravity session whose opening message asks for the test's
- * drawing, <contestant-dir>/<test>/<test>.svg, or null when there is none. `log` names the file
- * directly and skips the search.
+ * The Claude Code, Codex or Antigravity log of the session with this id, or null when there is none.
+ * Each harness names a session's log by the session: Claude Code <id>.jsonl, Codex rollout-<time>-<id>.jsonl,
+ * Antigravity the folder <id>.
  */
-export function findSessionLog(contestantDir, test, { log = null, days = 7 } = {}) {
-  if (log) {
-    const file = path.resolve(log);
-    if (!existsSync(file)) fail(`log not found: ${file}`);
-    return file;
-  }
-  const matches = findLogs(asksFor(contestantDir, test), days);
-  if (matches.length > 1) console.error(`${matches.length} sessions were asked for this drawing; using the newest.`);
-  return matches[0] ?? null;
+export function logOf(sessionId, days = 7) {
+  const named = (file) => file.split(path.sep).some((part) => part === sessionId || part === `${sessionId}.jsonl` || part.endsWith(`-${sessionId}.jsonl`));
+  return [...claudeLogs(), ...codexLogs(days), ...antigravityLogs(days)].find(named) ?? null;
 }
 
 /** A test of an opening message: does it ask for this test's drawing? */
 export function asksFor(contestantDir, test) {
   const contestant = path.basename(contestantDir);
-  // Sessions from before each test had a folder of its own were asked for <contestant-dir>/<test>.svg.
-  return (opening) => opening.includes(`${contestant}/${test}/${test}.svg`) || opening.includes(`${contestant}/${test}.svg`);
+  return (opening) => opening.includes(`${contestant}/${test}/${test}.svg`);
 }
 
 /** Splits argv into positionals and the options the session tools share. */

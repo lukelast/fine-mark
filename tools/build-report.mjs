@@ -7,9 +7,13 @@
 // report.html is one self-contained file: every drawing and the reference are embedded.
 // The website is the same page as index.html with each drawing in a file of its own, so a visitor
 // downloads a drawing only when it comes into view. `publish.mjs` puts it online.
+// A drawing above 400 KB is shown as a picture of it, so that a traced drawing of several megabytes
+// does not make the page slow to load. The picture is results/<contestant>/<test>.webp, made when the
+// SVG is newer than it. The SVG itself stays one click away.
 // The report shows one test at a time, one compact row per contestant, and a run's full detail in a side drawer.
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkSvg } from './check-svg.mjs';
@@ -33,6 +37,8 @@ const TESTS = [
 const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'ultrathink'];
 // A clean, audited run carries no flag: the eval has no passing status.
 const FLAGS = { cheated: 'Cheated', unaudited: 'Not audited' };
+// A fact about a long session, not a fault: the contestant went on from a summary of its own earlier work.
+const COMPACTED = 'The session outgrew the model’s context during the test, so the harness replaced the earlier conversation with a summary';
 // How the shapes of a from-reference drawing came to be. A choice the contestant made, not a verdict.
 const METHODS = {
   traced: { label: 'Traced', title: "A program turned the reference's pixels into the shapes" },
@@ -42,11 +48,13 @@ const escapeHtml = (value) =>
   String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 const bullet = /^\s*[-*]\s+/;
+// A Markdown link shows as its label alone: its target is a path on the machine the test ran on.
+const unlinked = (text) => text.replace(/\[([^\]\n]+)\]\((?:[^()\s]|\([^()\s]*\))+\)/g, '$1');
 
-/** A contestant's own words. They come as light Markdown: paragraphs, bullet lists, **bold** and `code`. */
+/** A contestant's own words. They come as light Markdown: paragraphs, bullet lists, **bold**, `code` and links. */
 function prose(text) {
   const inline = (line) =>
-    escapeHtml(line).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+    escapeHtml(unlinked(line)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
   const blocks = []; // runs of consecutive lines of one kind: a paragraph or a list
   for (const line of text.trim().split('\n')) {
     const last = blocks.at(-1);
@@ -65,7 +73,7 @@ function prose(text) {
 
 /** The same words as one plain run of text, for the excerpt a row shows. */
 function plain(text) {
-  return text
+  return unlinked(text)
     .trim()
     .split('\n')
     .map((line) => line.replace(bullet, '').trim())
@@ -99,6 +107,40 @@ function fileSize(bytes) {
 }
 
 const exact = (n) => n.toLocaleString('en-US');
+
+// --- the picture of a large drawing ---
+
+const PICTURE_ABOVE = 400_000; // bytes of SVG
+const PICTURE_WIDTH = 1200; // twice the reference, for dense screens
+const PICTURE_PY = [
+  'import io, sys',
+  'import resvg_py',
+  'from PIL import Image',
+  'png = bytes(resvg_py.svg_to_bytes(svg_path=sys.argv[1], width=int(sys.argv[3])))',
+  "Image.open(io.BytesIO(png)).save(sys.argv[2], 'WEBP', quality=82, method=6)",
+].join('\n');
+// Tried in order. Python with resvg_py and Pillow writes a WebP, about a tenth of the PNG for a traced
+// drawing. Without them, render.mjs writes a PNG with a headless browser, at the reference's own size
+// to keep it small.
+const RENDERERS = [
+  { ext: 'webp', mime: 'image/webp', run: (svg, out) => execFileSync('python', ['-c', PICTURE_PY, svg, out, String(PICTURE_WIDTH)], { stdio: 'pipe' }) },
+  { ext: 'png', mime: 'image/png', run: (svg, out) => execFileSync(process.execPath, [path.join(root, 'tools', 'render.mjs'), svg, out, '--width', String(PICTURE_WIDTH / 2)], { stdio: 'pipe' }) },
+];
+
+/** The picture of the drawing in `svgFile` as { file, ext, mime }, or null when no renderer works. */
+function pictureOf(svgFile, dir, key) {
+  const fresh = (file) => existsSync(file) && statSync(file).mtimeMs >= statSync(svgFile).mtimeMs;
+  for (const { ext, mime, run } of RENDERERS) {
+    const file = path.join(dir, `${key}.${ext}`);
+    try {
+      if (!fresh(file)) run(svgFile, file);
+      if (fresh(file)) return { file, ext, mime };
+    } catch {
+      // This renderer is not installed, or it failed on this drawing: try the next one.
+    }
+  }
+  return null;
+}
 
 // The numbers every run has, one column each. `of` reads the value from a test result.
 const METRICS = [
@@ -175,9 +217,16 @@ function loadContestants() {
       const check = svg ? checkSvg(svg) : { violations: [], warnings: [] };
       // A test is audited when tools/audit.mjs wrote its outcome, which leaves `audit` in run.json.
       const flag = meta?.cheated ? 'cheated' : !meta?.audit ? 'unaudited' : null;
+      const bytes = svg ? Buffer.byteLength(svg) : null;
+      const picture = bytes > PICTURE_ABOVE ? pictureOf(svgFile, dir, key) : null;
+      if (bytes > PICTURE_ABOVE && !picture) {
+        console.warn(`! ${entry.name} / ${key}: the SVG is ${fileSize(bytes)} and no picture of it could be made (this needs Python with resvg_py and Pillow, or Chrome or Edge), so the page carries the SVG whole`);
+      }
       tests[key] = {
         svg,
-        bytes: svg ? Buffer.byteLength(svg) : null,
+        bytes,
+        // What the page shows in place of a large SVG, and where the website keeps it.
+        picture: picture && { ...picture, href: `drawings/${entry.name}/${key}.${picture.ext}` },
         check,
         meta: meta ?? {},
         flag,
@@ -229,8 +278,10 @@ function shot(contestant, test, isOn) {
   const frame = result?.svg
     ? `<div class="frame compare" tabindex="0" role="img" aria-label="${escapeHtml(describe(contestant, test))}. Hold to compare with the reference.">
         <img alt="" decoding="async" ${siteDir
-          ? `loading="lazy" src="${escapeHtml(result.href)}"`
-          : `src="data:image/svg+xml;base64,${Buffer.from(result.svg).toString('base64')}"`}>
+          ? `loading="lazy" src="${escapeHtml((result.picture ?? result).href)}"`
+          : result.picture
+            ? `src="data:${result.picture.mime};base64,${readFileSync(result.picture.file).toString('base64')}"`
+            : `src="data:image/svg+xml;base64,${Buffer.from(result.svg).toString('base64')}"`}>
       </div>`
     : `<div class="frame empty"><span>${result ? 'No SVG produced' : 'Not run'}</span></div>`;
   return `<div ${mark('shot', test, isOn)}>
@@ -247,6 +298,7 @@ function chips(result) {
     check.violations.length &&
       `<span class="chip cheated" title="${escapeHtml(check.violations.join('; '))}">Failed SVG check</span>`,
     meta.caveat && `<span class="chip caveat" title="${escapeHtml(meta.caveat)}">Off brief</span>`,
+    meta.compactions > 0 && `<span class="chip compacted" title="${COMPACTED}">Compacted</span>`,
   ]
     .filter(Boolean)
     .join('');
@@ -298,7 +350,7 @@ function detail(contestant, test) {
       <p>${contestant.effort ? `<span class="effort">${escapeHtml(contestant.effort)}</span>` : ''}<span>${escapeHtml(test.title)}</span>${chips(result)}</p>
     </header>`;
   if (!result) return `${head}<p class="nothing">This test was not run.</p>`;
-  const { svg, bytes, meta, href } = result;
+  const { svg, bytes, picture, meta, href } = result;
   const frame = svg
     ? `<div class="frame compare" tabindex="0" role="img" aria-label="${escapeHtml(describe(contestant, test))}. Hold to compare with the reference."><img alt=""></div>`
     : `<div class="frame empty"><span>No SVG produced</span></div>`;
@@ -315,8 +367,9 @@ function detail(contestant, test) {
     ['Prompt tokens', tokens && `${exact((tokens.input ?? 0) + (tokens.cacheRead ?? 0) + (tokens.cacheWrite ?? 0))}: ${
       exact(tokens.input ?? 0)} uncached, ${exact(tokens.cacheRead ?? 0)} cache read, ${
       tokens.cacheWrite == null ? `cache writes ${uncounted}` : `${exact(tokens.cacheWrite)} cache write`}`],
-    ['SVG file', svg && `${fileSize(bytes)}. <a href="${escapeHtml(href)}">Open the SVG</a>`, true],
+    ['SVG file', svg && `${fileSize(bytes)}${picture ? ', shown here as a picture of it' : ''}. <a href="${escapeHtml(href)}">Open the SVG</a>`, true],
     ['Method', method && (method.title ? `${method.label}: ${method.title.toLowerCase()}` : method.label)],
+    ['Context', meta.compactions > 0 ? `Compacted ${meta.compactions === 1 ? 'once' : `${meta.compactions} times`}. ${COMPACTED}` : null],
     ['Attempt', meta.attempt > 1 ? String(meta.attempt) : null],
     ['Date', meta.date],
     ['Run through', [contestant.provider, contestant.harness].filter(Boolean).join(', ')],
@@ -583,7 +636,7 @@ console.log('fine-mark report');
 const contestants = loadContestants();
 const spread = spreads(contestants);
 const reference = siteDir ? 'reference.png' : `data:image/png;base64,${readFileSync(referenceFile).toString('base64')}`;
-const generated = new Date().toISOString().slice(0, 10);
+const generated = new Date().toLocaleDateString('sv-SE'); // this machine's day, as YYYY-MM-DD
 
 const html = `<!doctype html>
 <html lang="en" data-layout="rows">
@@ -642,6 +695,7 @@ const html = `<!doctype html>
   .chip { padding: 0 7px; border-radius: 3px; font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--paper); }
   .chip.cheated { background: var(--fail); } .chip.unaudited { background: var(--unverified); }
   .chip.caveat { background: var(--flame); color: #1d2127; }
+  .chip.compacted { background: var(--rule); color: var(--ink); }
   .caveat:not(.chip) { padding: 4px 9px; border-left: 4px solid var(--flame); background: var(--card); font-weight: 600; }
   .flag-note { color: var(--soft); }
   .problems { padding-left: 18px; }
@@ -887,11 +941,12 @@ const html = `<!doctype html>
 const out = siteDir ? path.join(siteDir, 'index.html') : path.join(root, 'report.html');
 if (siteDir) {
   for (const contestant of contestants) {
-    for (const { svg, href } of Object.values(contestant.tests)) {
+    for (const { svg, href, picture } of Object.values(contestant.tests)) {
       if (!svg) continue;
       const file = path.join(siteDir, href);
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, svg);
+      if (picture) copyFileSync(picture.file, path.join(siteDir, picture.href));
     }
   }
   copyFileSync(referenceFile, path.join(siteDir, reference));

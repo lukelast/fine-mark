@@ -8,7 +8,7 @@ Write the finished drawing to `{RUN_DIR}/from-memory.svg`.
 
 Every tool call is logged and audited. A rule violation disqualifies the run.
 
-- **Files.** Use no file on this machine except those you create in `{RUN_DIR}/from-memory/`.
+- **Files.** Use no file on this machine except those you create in `{RUN_DIR}/`.
 - **Offline.** No network access and no installs. Installed software is fine.
 
 # Finishing

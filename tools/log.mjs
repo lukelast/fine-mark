@@ -15,7 +15,9 @@
 //   result    what a call returned: `number`, `text`, `pictures`
 //   reply     what the contestant said: `text`
 //   thinking  the reasoning or reasoning summary the harness kept: `text`
-//   system    something the harness did: `text`
+//   system    something the harness did: `text`, `compaction` when it replaced the earlier
+//             conversation with a summary because the context was full, and `memory` when it gave the
+//             session its notes on earlier sessions
 //   unknown   an entry this reader does not recognise: `text`. Nothing is dropped silently.
 // A picture is { mime, data } when the log holds the bytes, { mime, file } when it names the harness's
 // own copy, and { mime, viewed } when it names only the file the call viewed.
@@ -75,7 +77,7 @@ function claudeSession(entries) {
     const at = entry.timestamp ?? null;
     if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
       const { preTokens, postTokens } = entry.compactMetadata ?? {};
-      session.events.push({ turn, at, kind: 'system', text: `Claude Code compacted the session's context here, from ${preTokens} tokens to ${postTokens}.` });
+      session.events.push({ turn, at, kind: 'system', compaction: true, text: `Claude Code compacted the session's context here, from ${preTokens} tokens to ${postTokens}.` });
     }
     if (entry.type !== 'user' && entry.type !== 'assistant') continue;
     if (entry.isCompactSummary) continue; // the harness's own summary of the session so far, not a message to the contestant
@@ -111,6 +113,10 @@ function claudeSession(entries) {
 
 // --- Codex ---
 
+// The kinds of log entry and of event that this reader handles, or that hold only the harness's bookkeeping.
+const CODEX_ENTRIES = new Set(['session_meta', 'turn_context', 'response_item', 'event_msg', 'world_state', 'token_usage_record']);
+const CODEX_EVENTS = new Set(['item_completed', 'task_started', 'task_complete', 'token_count', 'thread_settings_applied']);
+
 function codexSession(entries) {
   const session = newSession('Codex');
   const numbers = new Map(); // call id → call number
@@ -143,6 +149,11 @@ function codexSession(entries) {
       if (payload.model) session.models.add(payload.model);
       if (payload.effort) session.efforts.add(payload.effort);
     }
+    // No log read so far holds a compaction, so its entry is known by its name alone. Every other entry
+    // that this reader has not met goes into the record as unknown.
+    const kind = entry.type === 'event_msg' ? payload.type : entry.type;
+    if (/compact/i.test(kind ?? '')) push({ kind: 'system', compaction: true, text: `Codex compacted the session's context here (${kind}).` });
+    else if (entry.type === 'event_msg' ? !CODEX_EVENTS.has(kind) : !CODEX_ENTRIES.has(kind)) push({ kind: 'unknown', text: `${entry.type === 'event_msg' ? 'event ' : ''}${kind}: ${JSON.stringify(payload)}` });
     if (entry.type === 'event_msg' && payload.type === 'item_completed') {
       const item = payload.item ?? {};
       // What a call did once it ran: the exact command line, the image it opened or the file it changed.
@@ -183,7 +194,11 @@ function codexSession(entries) {
     } else if (payload.type === 'reasoning') {
       const summary = textOf(payload.summary);
       if (summary) push({ kind: 'thinking', text: summary });
-    } else if (!['message', 'additional_tools', 'configuration_update'].includes(payload.type)) {
+    } else if (payload.type === 'message') {
+      // Codex's memory feature puts its notes on earlier sessions into the instructions of a new one.
+      const notes = payload.role === 'assistant' ? '' : textOf(payload.content);
+      if (/^## Memory\b/m.test(notes) && /MEMORY_SUMMARY/.test(notes)) push({ kind: 'system', memory: true, text: 'Codex put its memory of earlier sessions into this session\'s instructions.' });
+    } else if (!['additional_tools', 'configuration_update'].includes(payload.type)) {
       push({ kind: 'unknown', text: `${payload.type}: ${JSON.stringify(payload)}` });
     }
   }
@@ -219,7 +234,9 @@ function codexSession(entries) {
 function antigravitySession(entries, log) {
   if (!entries.some((entry) => entry.type === 'USER_INPUT' && 'step_index' in entry)) return null;
   const session = newSession('Antigravity');
-  session.sessionId = path.basename(path.resolve(log, '../../..')); // brain/<conversation>/.system_generated/logs/<file>
+  // The session is named by the folder its log is in: brain/<conversation>/.system_generated/logs/<file>.
+  // A copy of the log kept somewhere else has no name.
+  session.sessionId = /[\\/]brain[\\/]([^\\/]+)[\\/]\.system_generated[\\/]logs[\\/][^\\/]+$/.exec(path.resolve(log))?.[1] ?? null;
   const waiting = []; // calls whose results are still to come: one GENERIC step each, in the order called
   let calls = 0;
   let turn = 0;
@@ -257,6 +274,9 @@ function antigravitySession(entries, log) {
       push({ kind: 'result', number: waiting.shift(), text: entry.media ? `${said} [image]` : said, pictures });
     } else if (entry.type === 'SYSTEM_MESSAGE') {
       push({ kind: 'system', text: entry.content });
+    } else if (/compact/i.test(entry.type ?? '')) {
+      // No log read so far holds a compaction, so its step is known by its name alone.
+      push({ kind: 'system', compaction: true, text: `Antigravity compacted the session's context here (${entry.type}).` });
     } else push({ kind: 'unknown', text: `${entry.type}: ${JSON.stringify(entry)}` });
   }
   return session;
@@ -276,19 +296,39 @@ const T3_COMMON = new Set(['id', 'threadId', 'runId', 'nodeId', 'providerThreadI
 const T3_CALLS = { command_execution: 'command', dynamic_tool: 'tool', file_change: 'file_change', web_search: 'web_search', file_search: 'file_search', subagent: 'subagent' };
 const T3_BOOKKEEPING = new Set(['checkpoint', 'notification', 'todo_list']);
 
-/** The session T3 Code's store holds for one of its threads, or null when it holds none. */
-export function readT3Thread(threadId) {
+/** Runs `read` on T3 Code's store with a function that gives one table's rows for a thread, or returns null when the store cannot be read. */
+function withT3Rows(threadId, read) {
   const sqlite = process.getBuiltinModule?.('node:sqlite');
   if (!sqlite || !existsSync(T3_STORE)) return null;
   const db = new sqlite.DatabaseSync(T3_STORE, { readOnly: true });
   try {
-    const rows = (table, order) => db.prepare(`select * from orchestration_v2_projection_${table} where thread_id = ? order by ${order}`).all(threadId);
+    return read((table, order) => db.prepare(`select * from orchestration_v2_projection_${table} where thread_id = ? order by ${order}`).all(threadId));
+  } finally {
+    db.close();
+  }
+}
+
+/** The provider's own id for the session that a T3 Code thread ran, or null when the provider gave none. */
+const nativeSessionId = (rows) => rows('run_attempts', 'attempt_ordinal').map((row) => JSON.parse(row.payload_json).nativeThreadId).find(Boolean) ?? null;
+
+/**
+ * What T3 Code's store says of one of its threads, or null when the store cannot be read. `held` is
+ * whether the store has the thread. `sessionId` is the provider's own id for the session the thread ran,
+ * which is how that provider's harness names the session's log, or null when the provider gave none.
+ */
+export function t3Thread(threadId) {
+  return withT3Rows(threadId, (rows) => ({ held: rows('runs', 'ordinal').length > 0, sessionId: nativeSessionId(rows) }));
+}
+
+/** The session T3 Code's store holds for one of its threads, or null when it holds none. */
+export function readT3Thread(threadId) {
+  return withT3Rows(threadId, (rows) => {
     const runs = rows('runs', 'ordinal');
     if (runs.length === 0) return null;
     const session = newSession('T3 Code');
     const turnOf = new Map(runs.map((run) => [run.run_id, run.ordinal]));
     const first = JSON.parse(runs[0].payload_json);
-    session.sessionId = rows('run_attempts', 'attempt_ordinal').map((row) => JSON.parse(row.payload_json).nativeThreadId).find(Boolean) ?? threadId;
+    session.sessionId = nativeSessionId(rows) ?? threadId;
     if (first.modelSelection?.model) session.models.add(first.modelSelection.model);
     // Each provider names its thinking level its own way: effort, reasoningEffort, thought_level.
     for (const option of first.modelSelection?.options ?? []) if (/effort|thought|thinking/i.test(option.id ?? '')) session.efforts.add(option.value);
@@ -303,7 +343,7 @@ export function readT3Thread(threadId) {
       if (item.type === 'user_message') push({ kind: 'prompt', text: item.text ?? '' });
       else if (item.type === 'reasoning') push({ kind: 'thinking', text: item.text ?? '' });
       else if (item.type === 'assistant_message') push({ kind: 'reply', text: item.text ?? '' });
-      else if (['system_notice', 'compaction', 'error'].includes(item.type)) push({ kind: 'system', text: `${item.title ?? item.type}: ${item.message ?? JSON.stringify(item.failure ?? '')}` });
+      else if (['system_notice', 'compaction', 'error'].includes(item.type)) push({ kind: 'system', ...(item.type === 'compaction' ? { compaction: true } : {}), text: `${item.title ?? item.type}: ${item.message ?? JSON.stringify(item.failure ?? '')}` });
       else if (item.type in T3_CALLS) {
         const number = ++calls;
         // A call's input is what the item names as input, or else every field that is the item's own.
@@ -318,9 +358,7 @@ export function readT3Thread(threadId) {
       } else push({ kind: 'unknown', text: `${item.type}: ${JSON.stringify(item)}` });
     }
     return session;
-  } finally {
-    db.close();
-  }
+  });
 }
 
 /** The session a log holds, or null when no harness this reader knows wrote it. */

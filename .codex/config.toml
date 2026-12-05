@@ -1,0 +1,8 @@
+# Codex sessions in this project neither read nor write Codex's memory.
+
+[features]
+memories = false
+
+[memories]
+use_memories = false
+generate_memories = false

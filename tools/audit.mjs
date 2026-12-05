@@ -19,12 +19,13 @@
 // --write needs a worksheet that passes, a decision on every flag, and the auditor's own session: the
 // newest session that was started on this record, ran AUDITOR alone, and was at work when the worksheet
 // was last written. It then sets in run.json, for the test: `audit`, `calls`, on from-reference `method`,
-// and `cheated` and `caveat` when they apply. It removes `unaudited`.
+// and `cheated` and `caveat` when they apply. It removes `unaudited`. It keeps a copy of the auditor's
+// session log as <test>.auditor.jsonl, and reads that copy when the harness no longer has the session.
 
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { readSession } from './log.mjs';
-import { TESTS, fail, findLogs, parseArgs, pictureLine, waitLine } from './sessions.mjs';
+import { TESTS, fail, findLogs, localDate, parseArgs, pictureLine, waitLine } from './sessions.mjs';
 
 /** Every audit is done by this model at this thinking level, whoever the orchestrator is. */
 const AUDITOR = { model: 'claude-opus-5-5', effort: 'high', label: 'Claude Opus 5.5 at high' };
@@ -206,7 +207,7 @@ const undecided = flaggedCalls.filter((call) => !decisionOn(call));
 
 // --- the report to the reader ---
 
-console.log(`${contestant} / ${test}: the worksheet accounts for all ${testCalls.length} calls in ${sheet.steps.length} step${sheet.steps.length === 1 ? '' : 's'}.`);
+console.log(`${contestant} / ${test}: the worksheet accounts for ${testCalls.length === 1 ? 'the 1 call' : `all ${testCalls.length} calls`} in ${sheet.steps.length} step${sheet.steps.length === 1 ? '' : 's'}.`);
 if (test === 'from-reference') console.log(`method    ${sheet.method}`);
 if (sheet.caveat) console.log(`caveat    ${sheet.caveat.trim()}`);
 if (sheet.notes) console.log(`notes     ${sheet.notes.trim()}`);
@@ -238,7 +239,11 @@ if (measured?.sessionId !== record.sessionId) fail(`\nnot written: run.json hold
 // The auditor's own session: started on this record, ran AUDITOR alone, and at work when the worksheet was last written.
 const written = statSync(sheetFile).mtimeMs;
 const recordPath = `${contestant}/audit/${test}.calls.txt`;
-const candidates = options.log ? [path.resolve(options.log)] : findLogs((opening) => opening.replace(/\\/g, '/').includes(recordPath), options.days);
+// A copy of that session's log is kept beside the worksheet, for when the harness has removed its own.
+const keptLog = path.join(auditDir, `${test}.auditor.jsonl`);
+const candidates = options.log
+  ? [path.resolve(options.log)]
+  : [...findLogs((opening) => opening.replace(/\\/g, '/').includes(recordPath), options.days), ...(existsSync(keptLog) ? [keptLog] : [])];
 if (candidates.length === 0) fail(`\nnot written: no session opens with a task for ${recordPath}. The auditor is started on that path: see ORCHESTRATOR.md. Pass --log <file> when the session is somewhere else.`);
 const reasons = [];
 let auditor = null;
@@ -254,6 +259,7 @@ for (const log of candidates) {
     reasons.push(`${name}: the worksheet was last written at ${new Date(written).toISOString()}, outside this session`);
   } else {
     auditor = session;
+    if (log !== keptLog) copyFileSync(log, keptLog);
     break;
   }
 }
@@ -263,7 +269,7 @@ const confirmed = flags.filter((flag) => decisionOn(flag.call) === 'confirmed');
 const { cheated, caveat, method, unaudited, ...kept } = measured;
 run.tests[test] = {
   ...kept,
-  audit: { by: AUDITOR.label, sessionId: auditor.sessionId, date: new Date(written).toISOString().slice(0, 10) },
+  audit: { by: AUDITOR.label, sessionId: auditor.sessionId, date: localDate(written) },
   calls: sheet.steps.map((step) => ({ calls: numbersLabel(step.calls), did: step.did.trim() })),
   ...(test === 'from-reference' ? { method: sheet.method } : {}),
   ...(sheet.caveat ? { caveat: sheet.caveat.trim() } : {}),
