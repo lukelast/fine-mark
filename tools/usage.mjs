@@ -1,6 +1,7 @@
 // Token usage and cost of one contestant session, read from the harness's own session log.
 // Used by record.mjs. It counts the test only, which is the session's first turn: the follow-up
-// question's tokens are left out.
+// question's tokens are left out. Every request the test made counts, and so do the requests the
+// harness made to compact the context.
 //
 // tokens: `input` is uncached prompt tokens, `cacheRead` and `cacheWrite` are cached prompt tokens,
 // `output` is every generated token, and `reasoning` is the part of `output` spent thinking.
@@ -103,15 +104,17 @@ function codexUsage(file) {
 // --- Antigravity ---
 
 function antigravityUsage(file) {
-  // Each model step logs its own request: uncached and cached prompt tokens apart, and every
-  // generated token as output. It counts neither cache writes nor reasoning separately.
+  // Antigravity logs no total for the session. Each step that made a request to the model logs that
+  // request: uncached and cached prompt tokens apart, and every generated token as output. It counts
+  // neither cache writes nor reasoning separately. Every such step counts: each reply of the model, and
+  // each summary the harness had it write to compact the context. A summary step names no model and
+  // is priced as the session's.
   const tokens = { input: 0, cacheRead: 0, cacheWrite: null, output: 0, reasoning: null };
   const models = new Set();
   let turn = 0;
   for (const entry of jsonLines(readFileSync(file, 'utf8'))) {
     if (entry.type === 'USER_INPUT' && ++turn > 1) break;
-    if (entry.type !== 'PLANNER_RESPONSE') continue;
-    models.add(splitAntigravityModel(entry.model).model);
+    if (entry.type === 'PLANNER_RESPONSE') models.add(splitAntigravityModel(entry.model).model);
     tokens.input += entry.input_tokens ?? 0;
     tokens.cacheRead += entry.cache_read_tokens ?? 0;
     tokens.output += entry.output_tokens ?? 0;

@@ -285,11 +285,17 @@ for (const event of session.events) {
     const text = String(event.text ?? '');
     call.result = call.result === null ? text.slice(0, RESULT_KEPT) : `${call.result}\n${text}`.slice(0, RESULT_KEPT);
     call.resultLength += text.length;
-    // The picture the contestant asked for, when the call names it: the nth view of a call that looks at several.
+    // The file a picture shows, when the log gives it: the nth view of a call that looks at several.
+    // Codex logs each file a call views as an action of its own. Any other picture is image data that the
+    // call's program returned, and a file name in the program's text says nothing about it. In the other
+    // harnesses the call is itself the view, and its input names the file.
     const views = call.ran.map((line, index) => ({ file: /^view image (.+)$/.exec(line)?.[1], at: startTimes.get(call)?.[index] })).filter((view) => view.file);
-    const asked = [...views.map((view) => view.file), ...(inputText(call.input).match(/[^\s"'`]+\.(?:png|jpe?g|webp|gif|bmp)\b/gi) ?? [])];
-    // Views that a call started together come back in an order the log does not give.
+    const named = session.harness === 'Codex' ? [] : inputText(call.input).match(/[^\s"'`]+\.(?:png|jpe?g|webp|gif|bmp)\b/gi) ?? [];
+    const asked = [...views.map((view) => view.file), ...named];
+    // Views that a call started together come back in an order the log does not give. Neither does it
+    // say which picture is which when a call returns image data beside the files it viewed.
     const together = views.length > 1 && views.some((view, index) => index > 0 && !(view.at - views[index - 1].at > 5));
+    const mixed = views.length > 0 && call.pictures.length + (event.pictures ?? []).length > views.length;
     for (const picture of event.pictures ?? []) {
       const name = `${String(call.n).padStart(3, '0')}-${call.pictures.length + 1}.${EXTENSIONS[picture.mime] ?? 'img'}`;
       // The picture as the contestant saw it is kept when the log holds it or names the harness's own
@@ -300,7 +306,7 @@ for (const event of session.events) {
       else if (picture.file && existsSync(picture.file)) copyFileSync(picture.file, target);
       const saved = Boolean(picture.data || picture.file) && existsSync(target);
       if (saved) savedPictures.add(name);
-      const of = together ? null : asked[call.pictures.length] ?? asked[0] ?? picture.viewed ?? null;
+      const of = together || mixed ? null : asked[call.pictures.length] ?? asked[0] ?? picture.viewed ?? null;
       const places = new Set((together ? views.map((view) => view.file) : of ? [of] : []).map((file) => place(file, root)));
       const where = places.size === 1 ? [...places][0] : null;
       call.pictures.push({

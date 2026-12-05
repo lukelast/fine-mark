@@ -289,8 +289,11 @@ function shot(contestant, test, isOn) {
     </div>`;
 }
 
-/** The short labels beside a contestant's name: what went wrong, and what the reader must know before judging. */
-function chips(result) {
+/**
+ * The short labels beside a contestant's name: what went wrong, and what the reader must know before judging.
+ * The drawer adds what is worth knowing only once a run is opened.
+ */
+function chips(result, inDrawer = false) {
   if (!result) return '';
   const { flag, meta, check } = result;
   return [
@@ -298,7 +301,7 @@ function chips(result) {
     check.violations.length &&
       `<span class="chip cheated" title="${escapeHtml(check.violations.join('; '))}">Failed SVG check</span>`,
     meta.caveat && `<span class="chip caveat" title="${escapeHtml(meta.caveat)}">Off brief</span>`,
-    meta.compactions > 0 && `<span class="chip compacted" title="${COMPACTED}">Compacted</span>`,
+    inDrawer && meta.compactions > 0 && `<span class="chip compacted" title="${COMPACTED}">Compacted</span>`,
   ]
     .filter(Boolean)
     .join('');
@@ -347,7 +350,7 @@ function detail(contestant, test) {
   const result = contestant.tests[test.key];
   const head = `<header class="d-head">
       <h2>${escapeHtml(contestant.label)}</h2>
-      <p>${contestant.effort ? `<span class="effort">${escapeHtml(contestant.effort)}</span>` : ''}<span>${escapeHtml(test.title)}</span>${chips(result)}</p>
+      <p>${contestant.effort ? `<span class="effort">${escapeHtml(contestant.effort)}</span>` : ''}<span>${escapeHtml(test.title)}</span>${chips(result, true)}</p>
     </header>`;
   if (!result) return `${head}<p class="nothing">This test was not run.</p>`;
   const { svg, bytes, picture, meta, href } = result;
@@ -355,18 +358,20 @@ function detail(contestant, test) {
     ? `<div class="frame compare" tabindex="0" role="img" aria-label="${escapeHtml(describe(contestant, test))}. Hold to compare with the reference."><img alt=""></div>`
     : `<div class="frame empty"><span>No SVG produced</span></div>`;
   const method = meta.method ? (METHODS[meta.method] ?? { label: meta.method }) : null;
-  const uncounted = 'not counted by this harness';
   const tokens = meta.tokens;
+  // A harness that does not count reasoning apart leaves it null: its output is then one number, reasoning and all.
+  const reasoned = tokens?.reasoning != null;
+  const prompt = tokens ? (tokens.input ?? 0) + (tokens.cacheRead ?? 0) + (tokens.cacheWrite ?? 0) : 0;
   const facts = [
     ['Time', duration(meta.durationSec)],
     ['Cost', money(meta.costUsd) && `${money(meta.costUsd)}, the API list price of the tokens used`],
     ['Tool calls', Number.isFinite(meta.toolCalls) ? exact(meta.toolCalls) : null],
-    // A harness that does not count cache writes or reasoning leaves them null.
-    ['Output tokens', tokens && `${exact(tokens.output ?? 0)}, ${
-      tokens.reasoning == null ? `reasoning ${uncounted}` : `of which ${exact(tokens.reasoning)} reasoning`}`],
-    ['Prompt tokens', tokens && `${exact((tokens.input ?? 0) + (tokens.cacheRead ?? 0) + (tokens.cacheWrite ?? 0))}: ${
-      exact(tokens.input ?? 0)} uncached, ${exact(tokens.cacheRead ?? 0)} cache read, ${
-      tokens.cacheWrite == null ? `cache writes ${uncounted}` : `${exact(tokens.cacheWrite)} cache write`}`],
+    ['Output tokens', tokens && (reasoned
+      ? exact(Math.max(0, (tokens.output ?? 0) - tokens.reasoning))
+      : `${exact(tokens.output ?? 0)}, reasoning included`)],
+    ['Reasoning tokens', tokens && reasoned ? exact(tokens.reasoning) : null],
+    // Cached means read back from the cache, the part of the prompt billed at the lower rate.
+    ['Input tokens', tokens && `${exact(prompt)}${prompt ? ` (${Math.round(((tokens.cacheRead ?? 0) / prompt) * 100)}% cached)` : ''}`],
     ['SVG file', svg && `${fileSize(bytes)}${picture ? ', shown here as a picture of it' : ''}. <a href="${escapeHtml(href)}">Open the SVG</a>`, true],
     ['Method', method && (method.title ? `${method.label}: ${method.title.toLowerCase()}` : method.label)],
     ['Context', meta.compactions > 0 ? `Compacted ${meta.compactions === 1 ? 'once' : `${meta.compactions} times`}. ${COMPACTED}` : null],
@@ -650,6 +655,8 @@ const html = `<!doctype html>
     color-scheme: light dark;
     --paper: #eef0f2; --card: #fafbfc; --ink: #1d2127; --soft: #5c646e; --rule: #d6dade;
     --flame: #e8771a; --fail: #c0392b; --unverified: #5f6772; --accent: #1f6feb;
+    /* Under the pointer a row sinks below the paper; the chosen one rises to the drawer's colour. */
+    --hover: #e3e6ea;
     --reference: url("${reference}");
     /* A drawing in a row is the reference at half size, and a row is as tall as its drawing. */
     --shot-w: 300px; --shot-h: 153px; --pad: 7px;
@@ -660,7 +667,7 @@ const html = `<!doctype html>
   }
   @media (prefers-color-scheme: dark) {
     :root { --paper: #15171a; --card: #1e2125; --ink: #eceef1; --soft: #9aa2ad; --rule: #2f343a;
-            --flame: #ff9a3d; --fail: #ff6f5e; --unverified: #a3aab4; --accent: #6ea8ff; }
+            --flame: #ff9a3d; --fail: #ff6f5e; --unverified: #a3aab4; --accent: #6ea8ff; --hover: #0d0f11; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink);
@@ -743,7 +750,8 @@ const html = `<!doctype html>
   /* One contestant. Only the test on show takes part. */
   .row { margin: 0 calc(-1 * var(--edge)); padding: var(--pad) var(--edge); border-bottom: 1px solid var(--rule);
          background: var(--surface); cursor: pointer; scroll-margin-top: calc(var(--shot-h) + 48px); }
-  .row:hover, .row.is-selected { --surface: var(--card); }
+  .row:hover { --surface: var(--hover); }
+  .row.is-selected { --surface: var(--card); }
   .row > .num:not(.on), .row > .notes:not(.on), .marks:not(.on), .shot:not(.on) { display: none; }
   .who { min-width: 0; }
   .who h2 { font-size: 16px; line-height: 1.2; }
@@ -825,9 +833,13 @@ const html = `<!doctype html>
     .row > .num, .row > .notes { display: none; }
     .row .frame { border: 0; border-radius: 0; }
     .row:has(.is-comparing) { border-color: var(--accent); }
-    .row.is-selected { outline: 3px solid var(--ink); outline-offset: 2px; }
     .who { order: 1; flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px;
            padding: 7px 10px 8px; border-top: 2px solid var(--ink); }
+    .row:hover .who { background: var(--hover); }
+    /* The chosen card inks its plate, as a switch inks its chosen option. */
+    .row.is-selected .who { background: var(--ink); color: var(--paper); }
+    .row.is-selected .effort { border-color: currentColor; }
+    .row.is-selected .name:focus-visible { outline-color: currentColor; }
     .who h2 { font-size: 15px; }
     .sub { margin: 0; }
     @media (max-width: 1040px) {
