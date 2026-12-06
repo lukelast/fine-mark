@@ -971,7 +971,7 @@ ${CALL_SYMBOLS}
     <div class="about">
       <div class="said">
         <p class="lede">Each AI contestant redraws the same meme as SVG in two tests: once from memory and once with the original to look at. We audit every tool call for cheating.</p>
-        <p class="hint">Click a contestant row for full details. Press and hold any drawing to swap in the original and compare. The bar under each number goes from empty for the lowest to full for the highest.</p>
+        <p class="hint">Click a contestant row for full details. Press and hold any drawing to swap in the original and compare.</p>
       </div>
       <div class="tools">
         <fieldset class="switch layouts">
