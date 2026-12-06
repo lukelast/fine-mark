@@ -50,9 +50,10 @@ A harness can also write memory on its own, with no one asking:
   - `check-svg.mjs` is the static check that a file is an SVG drawing and not a wrapped picture.
   - `render.mjs` turns an SVG or PNG into a PNG you can view, and needs Chrome or Edge.
   - `build-report.mjs` writes `report.html`. `report-calls.mjs` writes the part of it that shows what a contestant did, call by call, from the call record. The report is public and the record is not: that script removes the paths of this machine from every text, cuts code and results to their first lines, and leaves out a text that may hold a secret. When the build warns that it left a text out, read that call before you publish.
+  - `report-guide.mjs` writes `how-it-works.html`, the page that tells a visitor how the test works; `build-report.mjs` runs it. The page quotes the prompts as they are when it is built. It also says, in short, the rules of `AUDITOR.md` and the steps of this file: when you change a rule or a step, change that script too.
   - `publish.mjs` puts the report on the project's public website, and is run only when the user asks.
   - `sessions.mjs`, `log.mjs`, `usage.mjs` and `calls.mjs` are what the others share: they find a session's log, read it, price its tokens, and say in a few words what a call did.
-- `report.html`: generated and self-contained. Regenerate it; hand edits are lost.
+- `report.html`: generated and self-contained. Regenerate it; hand edits are lost. `how-it-works.html` is generated beside it, and the report links to it.
 
 ## Run a contestant
 

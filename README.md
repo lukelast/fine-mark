@@ -21,7 +21,7 @@ The benchmark is run by an AI agent acting as orchestrator. Start a session in t
 - `tools/`: the orchestrator's Node scripts. They need Node and nothing else; `render.mjs` also needs Chrome or Edge.
 - `results/`: one folder per contestant. Kept out of the repository; the drawings are published with the report.
 
-`node tools/build-report.mjs` writes `report.html`, and `node tools/publish.mjs` puts the report online.
+`node tools/build-report.mjs` writes `report.html` and, beside it, `how-it-works.html`, the page that explains the test to a visitor. `node tools/publish.mjs` puts both online.
 
 ## Credit
 

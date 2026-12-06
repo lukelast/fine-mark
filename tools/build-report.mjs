@@ -13,6 +13,7 @@
 // The report shows one test at a time, one compact row per contestant, and a run's full detail in a side drawer.
 // The drawer says what the contestant did, step by step and call by call: report-calls.mjs writes that part
 // from the test's call record, and says what of the record it lets into the report.
+// Beside the report it writes how-it-works.html, the page that tells a visitor how the test works: report-guide.mjs.
 
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -20,10 +21,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkSvg } from './check-svg.mjs';
 import { CALLS_STYLE, CALL_SYMBOLS, callsSection } from './report-calls.mjs';
+import { GUIDE_LINK_TEXT, guidePage } from './report-guide.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const resultsDir = path.join(root, 'results');
 const referenceFile = path.join(root, 'original-cropped.png');
+// The page that explains the test, beside the report.
+const GUIDE = 'how-it-works.html';
 
 const siteFlag = process.argv.indexOf('--site');
 if (siteFlag !== -1 && !process.argv[siteFlag + 1]) {
@@ -684,14 +688,9 @@ const spread = spreads(contestants);
 const reference = siteDir ? 'reference.png' : `data:image/png;base64,${readFileSync(referenceFile).toString('base64')}`;
 const generated = new Date().toLocaleDateString('sv-SE'); // this machine's day, as YYYY-MM-DD
 
-const html = `<!doctype html>
-<html lang="en" data-layout="rows">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>fine-mark report</title>
-<meta name="description" content="A benchmark: AI models redraw the same meme as SVG, once from memory and once from the original.">
-<style>
+// The styles the report shares with the page that explains the test: the colours, the type, a framed picture,
+// the short labels beside a name, the bar under a number and the credit.
+const SHARED_STYLE = `
   :root {
     color-scheme: light dark;
     --paper: #eef0f2; --card: #fafbfc; --ink: #1d2127; --soft: #5c646e; --rule: #d6dade;
@@ -713,6 +712,37 @@ const html = `<!doctype html>
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink);
          font: 14px/1.45 ui-rounded, "Segoe UI", system-ui, -apple-system, sans-serif; }
+  h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .frame { position: relative; aspect-ratio: 600 / 306; background: #fff; border: 2px solid var(--ink);
+           border-radius: 4px; overflow: hidden; }
+  .frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .frame.reference { background: #fff var(--reference) center / 100% 100% no-repeat; }
+
+  .effort { padding: 0 8px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .chip { padding: 0 7px; border-radius: 3px; font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--paper); }
+  .chip.cheated { background: var(--fail); } .chip.unaudited { background: var(--unverified); }
+  .chip.caveat { background: var(--flame); color: #1d2127; }
+  .chip.compacted { background: var(--rule); color: var(--ink); }
+  /* How far a value sits between the lowest and the highest contestant in this test. */
+  .meter { display: block; height: 4px; margin-top: 5px; border-radius: 2px; background: var(--rule); }
+  .meter i { display: block; width: max(4px, calc(var(--p) * 100%)); height: 100%; border-radius: 2px; background: var(--ink); }
+  .credit { max-width: 84ch; padding-top: 28px; font-size: 12px; color: var(--soft); }
+  .credit a { color: inherit; }
+`;
+const CREDIT = 'The reference is “This Is Fine” by <a href="https://kcgreendotcom.com/">KC Green</a>, from the webcomic <a href="https://gunshowcomic.com/648">Gunshow</a>. © KC Green. It appears here, beside redrawings of it, for comparison and commentary. fine-mark is not affiliated with or endorsed by the artist.';
+
+const html = `<!doctype html>
+<html lang="en" data-layout="rows">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fine-mark report</title>
+<meta name="description" content="A benchmark: AI models redraw the same meme as SVG, once from memory and once from the original.">
+<style>${SHARED_STYLE}
   main { padding: 0 var(--edge) 64px; }
   main:focus-visible { outline: none; }
   /* The rows scroll in their own pane, not with the page, so their scrollbar stays beside them when the drawer opens. */
@@ -722,15 +752,8 @@ const html = `<!doctype html>
   }
   /* A window too narrow for two panes gives the open drawer the only scrollbar. */
   @media (max-width: 1040px) { html.has-drawer { overflow: hidden; } }
-  h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; }
-  button { font: inherit; color: inherit; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  .frame { position: relative; aspect-ratio: 600 / 306; background: #fff; border: 2px solid var(--ink);
-           border-radius: 4px; overflow: hidden; }
-  .frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
-  .frame.reference, .frame.compare::after { background: #fff var(--reference) center / 100% 100% no-repeat; }
+  .frame.compare::after { background: #fff var(--reference) center / 100% 100% no-repeat; }
   .frame.compare { cursor: pointer; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
   .frame.compare img { pointer-events: none; }
   .frame.compare::after { content: ""; position: absolute; inset: 0; opacity: 0; }
@@ -739,11 +762,6 @@ const html = `<!doctype html>
   .frame.empty { display: grid; place-items: center; background: transparent; border-style: dashed; border-color: var(--rule);
                  color: var(--soft); font-size: 13px; }
 
-  .effort { padding: 0 8px; border: 1.5px solid var(--ink); border-radius: 999px; font-size: 12px; font-weight: 700; }
-  .chip { padding: 0 7px; border-radius: 3px; font-size: 12px; font-weight: 700; white-space: nowrap; color: var(--paper); }
-  .chip.cheated { background: var(--fail); } .chip.unaudited { background: var(--unverified); }
-  .chip.caveat { background: var(--flame); color: #1d2127; }
-  .chip.compacted { background: var(--rule); color: var(--ink); }
   .caveat:not(.chip) { padding: 4px 9px; border-left: 4px solid var(--flame); background: var(--card); font-weight: 600; }
   .flag-note { color: var(--soft); }
   .problems { padding-left: 18px; }
@@ -774,6 +792,7 @@ const html = `<!doctype html>
   .about { grid-area: 1 / 3 / 2 / -1; display: flex; justify-content: space-between; gap: 24px; min-width: 0; overflow: hidden; }
   .about > .said { min-width: 0; }
   .lede { max-width: 54ch; font-size: 15px; line-height: 1.4; }
+  .lede a { color: inherit; font-weight: 700; white-space: nowrap; }
   .hint { max-width: 62ch; margin-top: 8px; font-size: 13px; color: var(--soft); }
   .tools { flex: none; display: flex; flex-direction: column; align-items: end; gap: 8px; text-align: right; }
   .stamp { font-size: 12px; color: var(--soft); }
@@ -801,9 +820,6 @@ const html = `<!doctype html>
   .marks { display: contents; }
   .val { display: block; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .val.none { font-weight: 400; color: var(--soft); }
-  /* How far a value sits between the lowest and the highest contestant in this test. */
-  .meter { display: block; height: 4px; margin-top: 5px; border-radius: 2px; background: var(--rule); }
-  .meter i { display: block; width: max(4px, calc(var(--p) * 100%)); height: 100%; border-radius: 2px; background: var(--ink); }
   .notes { font-size: 13px; color: var(--soft); }
   .notes .caveat { color: var(--ink); }
 
@@ -952,8 +968,6 @@ const html = `<!doctype html>
   .calls h3 { color: var(--ink); }
   .calls li + li { margin-top: 3px; }
 ${CALLS_STYLE}
-  .credit { max-width: 84ch; padding-top: 28px; font-size: 12px; color: var(--soft); }
-  .credit a { color: inherit; }
 </style>
 </head>
 <body>
@@ -970,7 +984,7 @@ ${CALL_SYMBOLS}
     <div class="frame reference" role="img" aria-label="The reference image"></div>
     <div class="about">
       <div class="said">
-        <p class="lede">Each AI contestant redraws the same meme as SVG in two tests: once from memory and once with the original to look at. We audit every tool call for cheating.</p>
+        <p class="lede">Each AI contestant redraws the same meme as SVG in two tests: once from memory and once with the original to look at. We audit every tool call for cheating. <a href="${GUIDE}">${escapeHtml(GUIDE_LINK_TEXT)}</a></p>
         <p class="hint">Click a contestant row for full details. Press and hold any drawing to swap in the original and compare.</p>
       </div>
       <div class="tools">
@@ -990,7 +1004,7 @@ ${CALL_SYMBOLS}
   <div class="rows">
   ${contestants.length ? contestants.map((contestant) => row(contestant, spread)).join('\n') : '<p class="nothing">No results yet. Run a contestant, then rebuild this report.</p>'}
   </div>
-  <footer class="credit">The reference is “This Is Fine” by <a href="https://kcgreendotcom.com/">KC Green</a>, from the webcomic <a href="https://gunshowcomic.com/648">Gunshow</a>. © KC Green. It appears here, beside redrawings of it, for comparison and commentary. fine-mark is not affiliated with or endorsed by the artist.</footer>
+  <footer class="credit">${CREDIT}</footer>
 </main>
 <aside class="drawer" id="drawer" aria-label="The selected run" inert>
   <button type="button" class="drawer-close" title="Close (Esc)">Close</button>
@@ -1023,4 +1037,8 @@ if (siteDir) {
   writeFileSync(path.join(siteDir, '.nojekyll'), '');
 }
 writeFileSync(out, html);
+writeFileSync(
+  path.join(path.dirname(out), GUIDE),
+  guidePage({ root, style: SHARED_STYLE, report: siteDir ? './' : path.basename(out), tests: TESTS, metrics: METRICS, credit: CREDIT }),
+);
 console.log(`wrote ${path.relative(process.cwd(), out) || path.basename(out)} (${contestants.length} contestant${contestants.length === 1 ? '' : 's'}, ${(html.length / 1024).toFixed(0)} KB)`);
