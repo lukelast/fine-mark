@@ -18,6 +18,7 @@ You write one file, the **worksheet**. You change nothing else.
 - **Write only the worksheet.** Make no other file. Save nothing to agent memory: agent memory reaches later contestants.
 - **Do not describe the picture.** Say what a call did with files and programs, and never what the picture shows. This applies to the worksheet and to your final reply.
 - **Work alone.** Start no sub-agent and ask no other model.
+- **Stay with this test.** Read only these instructions, this test's record with its data and pictures, the files in the test's own folder, and the reference. Open nothing of another contestant and nothing of another test: no record, no worksheet, no folder. That holds too when you want to see how another audit decided a like case. Each audit stands alone.
 
 ## What you are given
 

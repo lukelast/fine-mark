@@ -352,8 +352,8 @@ export function readT3Thread(threadId) {
     const first = JSON.parse(runs[0].payload_json);
     session.sessionId = nativeSessionId(rows) ?? threadId;
     if (first.modelSelection?.model) session.models.add(first.modelSelection.model);
-    // Each provider names its thinking level its own way: effort, reasoningEffort, thought_level.
-    for (const option of first.modelSelection?.options ?? []) if (/effort|thought|thinking/i.test(option.id ?? '')) session.efforts.add(option.value);
+    // Each provider names its thinking level its own way: effort, reasoningEffort, thought_level, reasoning.
+    for (const option of first.modelSelection?.options ?? []) if (/effort|thought|thinking|reasoning/i.test(option.id ?? '')) session.efforts.add(option.value);
     session.start = first.requestedAt ?? first.startedAt ?? null;
     let calls = 0;
     for (const row of rows('turn_items', 'ordinal')) {
