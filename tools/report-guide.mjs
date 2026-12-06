@@ -10,13 +10,11 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-
-const escapeHtml = (value) =>
-  String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+import { BULLET, escapeHtml, inline } from './html.mjs';
+import { AUDITOR, root } from './project.mjs';
 
 // --- a prompt as a sheet ---
 
-const bullet = /^\s*[-*]\s+/;
 const heading = /^#+\s+/;
 
 /** A prompt's Markdown as blocks of { kind, items }: a `head`, a `para` of one text, or a `list` of texts. */
@@ -24,8 +22,8 @@ function blocksOf(markdown) {
   const blocks = [];
   let open = null; // the paragraph or list that the next line may join
   for (const line of markdown.replace(/\r/g, '').trim().split('\n')) {
-    const kind = !line.trim() ? null : heading.test(line) ? 'head' : bullet.test(line) ? 'list' : 'para';
-    const text = line.replace(heading, '').replace(bullet, '').trim();
+    const kind = !line.trim() ? null : heading.test(line) ? 'head' : BULLET.test(line) ? 'list' : 'para';
+    const text = line.replace(heading, '').replace(BULLET, '').trim();
     if (kind === 'para' && open?.kind === 'para') open.items[0] += ` ${text}`;
     else if (kind === 'list' && open?.kind === 'list') open.items.push(text);
     else if (kind) blocks.push({ kind, items: [text] });
@@ -36,10 +34,6 @@ function blocksOf(markdown) {
 
 /** The sentences of one text. The bold word that opens a rule, such as **Files.**, is a sentence of its own. */
 const sentences = (text) => text.split(/(?<=[.!?](?:\*\*)?)\s+/).filter(Boolean);
-
-/** A prompt's light Markdown inside a line: **bold** and `code`. */
-const inline = (text) =>
-  escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
 
 // Two prompts name their own test in the same sentence, as in the name of the SVG. That is no difference.
 const sameBut = (sentence, key) => (key ? sentence.replaceAll(key, '{test}') : sentence);
@@ -104,13 +98,12 @@ const COPY = {
   },
   run: {
     railTitle: 'How a run goes',
-    // The auditor is AUDITOR in audit.mjs.
     steps: [
       { name: 'Start fresh', text: 'A new session gets only the prompt: no memory of prior runs, no method hints.' },
       { name: 'Draw', text: 'The contestant works alone with coding tools. Inspecting and revising its drawing is its own choice.' },
       { name: 'Explain', text: 'It answers the follow-up question.' },
       { name: 'Record', text: 'A script reads the session log: calls, time, and tokens from the drawing turn.' },
-      { name: 'Audit', text: 'Claude Opus 5.5 at high, the same for every contestant, flags rule-breaking calls. The orchestrator, the agent that runs the benchmark, confirms or overrules each flag.' },
+      { name: 'Audit', text: `${AUDITOR.label}, the same for every contestant, flags rule-breaking calls. The orchestrator, the agent that runs the benchmark, confirms or overrules each flag.` },
     ],
   },
   rules: {
@@ -276,14 +269,13 @@ const STYLE = `
 
 /**
  * The page as HTML.
- *   root     the project folder, where prompts/ is
- *   style    the styles the report shares with this page, which name the reference
+ *   style   the styles the report shares with this page, which name the reference
  *   report   the address of the report, from this page
  *   tests    the tests in the report's order, each { key, title }
  *   metrics  the report's columns in order, each { head }
  *   credit   the credit for the reference, as HTML
  */
-export function guidePage({ root, style, report, tests, metrics, credit }) {
+export function guidePage({ style, report, tests, metrics, credit }) {
   const read = (name) => blocksOf(readFileSync(path.join(root, 'prompts', `${name}.md`), 'utf8'));
   const prompts = tests.map((test) => ({ key: test.key, title: test.title, blocks: read(test.key) }));
   const said = new Map(prompts.map((prompt) => [prompt, saidBy(prompt)]));

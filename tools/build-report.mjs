@@ -18,29 +18,27 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { checkSvg } from './check-svg.mjs';
+import { BULLET, escapeHtml, inline, urlPath } from './html.mjs';
+import { TESTS as TEST_KEYS, fail, parseArgs, referenceFile, resultsDir, root, shownPath, svgPath } from './project.mjs';
+import { mayHoldSecret, scrubber } from './public-text.mjs';
 import { CALLS_STYLE, CALL_SYMBOLS, callsSection } from './report-calls.mjs';
 import { GUIDE_LINK_TEXT, guidePage } from './report-guide.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const resultsDir = path.join(root, 'results');
-const referenceFile = path.join(root, 'original-cropped.png');
 // The page that explains the test, beside the report.
 const GUIDE = 'how-it-works.html';
 
-const siteFlag = process.argv.indexOf('--site');
-if (siteFlag !== -1 && !process.argv[siteFlag + 1]) {
-  console.error('usage: node tools/build-report.mjs [--site <dir>]');
-  process.exit(2);
-}
+const USAGE = 'usage: node tools/build-report.mjs [--site <dir>]';
+const { positional, options } = parseArgs(process.argv.slice(2), { site: '' }, USAGE);
+if (positional.length) fail(USAGE);
 /** Where the website goes, or null when building report.html. */
-const siteDir = siteFlag === -1 ? null : path.resolve(process.argv[siteFlag + 1]);
+const siteDir = options.site ? path.resolve(options.site) : null;
 
-const TESTS = [
-  { key: 'from-memory', title: 'From memory', blurb: 'Closed book. No reference, no web.' },
-  { key: 'from-reference', title: 'From reference', blurb: 'Given the original image to work from.' },
-];
+const TEST_WORDS = {
+  'from-memory': { title: 'From memory', blurb: 'Closed book. No reference, no web.' },
+  'from-reference': { title: 'From reference', blurb: 'Given the original image to work from.' },
+};
+const TESTS = TEST_KEYS.map((key) => ({ key, ...TEST_WORDS[key] }));
 const EFFORT_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'ultrathink'];
 // A clean, audited run carries no flag: the eval has no passing status.
 const FLAGS = { cheated: 'Cheated', unaudited: 'Not audited' };
@@ -51,29 +49,35 @@ const METHODS = {
   traced: { label: 'Traced', title: "A program turned the reference's pixels into the shapes" },
   'hand-drawn': { label: 'Hand-drawn', title: 'The contestant wrote the shapes itself' },
 };
-const escapeHtml = (value) =>
-  String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const bullet = /^\s*[-*]\s+/;
+// run.json is written on this machine and the report is public. Every text the report takes from run.json
+// passes through here: the paths of the machine are taken out, and a text that may hold a secret is left out.
+const scrub = scrubber(root);
+function publicText(text, where) {
+  if (typeof text !== 'string' || !text.trim()) return null;
+  const out = scrub(text);
+  if (!mayHoldSecret(out)) return out;
+  console.warn(`! ${where} may hold a secret and is left out of the report`);
+  return 'Left out of the report: this text may hold a secret.';
+}
+
 // A Markdown link shows as its label alone: its target is a path on the machine the test ran on.
-const unlinked = (text) => text.replace(/\[([^\]\n]+)\]\((?:[^()\s]|\([^()\s]*\))+\)/g, '$1');
+const unlinked = (text) => text.replace(/\[([^\]\n]+)\]\((?:[^()\n]|\([^()\n]*\))+\)/g, '$1');
 
 /** A contestant's own words. They come as light Markdown: paragraphs, bullet lists, **bold**, `code` and links. */
 function prose(text) {
-  const inline = (line) =>
-    escapeHtml(unlinked(line)).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
   const blocks = []; // runs of consecutive lines of one kind: a paragraph or a list
-  for (const line of text.trim().split('\n')) {
+  for (const line of unlinked(text).trim().split('\n')) {
     const last = blocks.at(-1);
     if (!line.trim()) blocks.push(null);
-    else if (last && last.list === bullet.test(line)) last.lines.push(line);
-    else blocks.push({ list: bullet.test(line), lines: [line] });
+    else if (last && last.list === BULLET.test(line)) last.lines.push(line);
+    else blocks.push({ list: BULLET.test(line), lines: [line] });
   }
   return blocks
     .filter(Boolean)
     .map(({ list, lines }) =>
       list
-        ? `<ul>${lines.map((line) => `<li>${inline(line.replace(bullet, ''))}</li>`).join('')}</ul>`
+        ? `<ul>${lines.map((line) => `<li>${inline(line.replace(BULLET, ''))}</li>`).join('')}</ul>`
         : `<p>${inline(lines.join(' '))}</p>`)
     .join('');
 }
@@ -83,7 +87,7 @@ function plain(text) {
   return unlinked(text)
     .trim()
     .split('\n')
-    .map((line) => line.replace(bullet, '').trim())
+    .map((line) => line.replace(BULLET, '').trim())
     .filter(Boolean)
     .join(' ')
     .replace(/\*\*(.+?)\*\*/g, '$1')
@@ -101,19 +105,15 @@ function money(usd) {
   return Number.isFinite(usd) ? `$${usd.toFixed(usd < 0.1 ? 3 : 2)}` : null;
 }
 
-function count(n) {
-  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
-  if (n >= 1e4) return `${Math.round(n / 1e3)}k`;
-  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}k`;
-  return String(n);
+/** A number in thousands or millions, as "9.9", "10" or "1.0" with its unit. Each limit is where the rounded number changes its form. */
+function short(n, thousand, million) {
+  if (n >= 999_500) return `${(n / 1e6).toFixed(1)}${million}`;
+  return n >= 9_950 ? `${Math.round(n / 1e3)}${thousand}` : `${(n / 1e3).toFixed(1)}${thousand}`;
 }
+const count = (n) => (n >= 1e3 ? short(n, 'k', 'M') : String(n));
+const fileSize = (bytes) => short(bytes, ' KB', ' MB');
 
-function fileSize(bytes) {
-  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
-  return bytes >= 1e4 ? `${Math.round(bytes / 1e3)} KB` : `${(bytes / 1e3).toFixed(1)} KB`;
-}
-
-const exact = (n) => n.toLocaleString('en-US');
+const exact = (n) => Number(n).toLocaleString('en-US');
 
 // --- the picture of a large drawing ---
 
@@ -185,7 +185,8 @@ function spreads(contestants) {
       const low = values[0];
       const high = values.at(-1);
       const place = (value) => (high > low ? (value - low) / (high - low) : 1);
-      spread[test.key][metric.key] = { values, place };
+      // `apart` is false when every contestant has the same value: then none is the lowest.
+      spread[test.key][metric.key] = { values, place, apart: high > low };
     }
   }
   return spread;
@@ -207,51 +208,68 @@ function loadContestants() {
     let run = {};
     if (existsSync(runFile)) {
       try {
-        run = JSON.parse(readFileSync(runFile, 'utf8'));
+        run = JSON.parse(readFileSync(runFile, 'utf8')) ?? {};
       } catch (error) {
         console.warn(`! ${entry.name}/run.json is not valid JSON: ${error.message}`);
       }
-    } else {
-      console.warn(`! ${entry.name} has no run.json; its drawings will show as not audited`);
     }
     const [modelFromName, effortFromName] = entry.name.split('__');
     const tests = {};
     for (const { key } of TESTS) {
-      const svgFile = path.join(dir, key, `${key}.svg`);
-      const meta = run.tests?.[key];
-      if (!existsSync(svgFile) && !meta) continue;
+      const svgFile = svgPath(dir, key);
+      const found = run.tests?.[key];
+      if (!existsSync(svgFile) && !found) continue;
+      const where = `${entry.name} / ${key}`;
       const svg = existsSync(svgFile) ? readFileSync(svgFile, 'utf8') : null;
       const check = svg ? checkSvg(svg) : { violations: [], warnings: [] };
+      // A drawing is published as it is. The build says when it holds what the report takes out of every other text.
+      if (svg && (scrub(svg) !== svg || mayHoldSecret(svg))) console.warn(`! ${where}: the SVG holds a path of this machine, an email address or what may be a secret, and the report publishes the SVG as it is. Read it before you publish.`);
+      // The contestant's and the orchestrator's words, as they may be shown.
+      const meta = found && {
+        ...found,
+        explanation: publicText(found.explanation, `${where}: the explanation`),
+        caveat: publicText(found.caveat, `${where}: the caveat`),
+        cheated: typeof found.cheated === 'string' ? publicText(found.cheated, `${where}: the audit's note`) : found.cheated,
+        unaudited: typeof found.unaudited === 'string' ? publicText(found.unaudited, `${where}: the note on the missing audit`) : found.unaudited,
+      };
       // A test is audited when tools/audit.mjs wrote its outcome, which leaves `audit` in run.json.
       const flag = meta?.cheated ? 'cheated' : !meta?.audit ? 'unaudited' : null;
       const bytes = svg ? Buffer.byteLength(svg) : null;
       const picture = bytes > PICTURE_ABOVE ? pictureOf(svgFile, dir, key) : null;
       if (bytes > PICTURE_ABOVE && !picture) {
-        console.warn(`! ${entry.name} / ${key}: the SVG is ${fileSize(bytes)} and no picture of it could be made (this needs Python with resvg_py and Pillow, or Chrome or Edge), so the page carries the SVG whole`);
+        console.warn(`! ${where}: the SVG is ${fileSize(bytes)} and no picture of it could be made (this needs Python with resvg_py and Pillow, or Chrome or Edge), so the page carries the SVG whole`);
       }
+      const did = meta ? callsSection({ contestantDir: dir, test: key, meta, href: siteDir ? `calls/${entry.name}/${key}` : null }) : null;
+      if (!did && meta?.calls?.length) console.warn(`! ${where}: run.json holds the auditor's steps and the test has no call record to show them with. Run tools/record.mjs again.`);
       tests[key] = {
         svg,
         bytes,
         // What the page shows in place of a large SVG, and where the website keeps it.
-        picture: picture && { ...picture, href: `drawings/${entry.name}/${key}.${picture.ext}` },
+        picture: picture && { ...picture, to: `drawings/${entry.name}/${key}.${picture.ext}` },
         check,
         meta: meta ?? {},
         flag,
         // What the contestant did, call by call, when the test has a call record. The website keeps the calls' pictures in a folder.
-        did: meta ? callsSection({ root, contestantDir: dir, test: key, meta, href: siteDir ? `calls/${entry.name}/${key}` : null }) : null,
-        // Where the page finds the SVG file: beside report.html in the project, and in the website's own folder.
-        href: siteDir ? `drawings/${entry.name}/${key}.svg` : `results/${entry.name}/${key}/${key}.svg`,
+        did,
+        // Where the SVG file is, from the page: beside report.html in the project, and in the website's own folder.
+        to: siteDir ? `drawings/${entry.name}/${key}.svg` : `results/${entry.name}/${key}/${key}.svg`,
+        // A drawing that fails the check may hold a script, which runs when a visitor opens the file itself.
+        // The page shows such a drawing as a picture, where nothing runs, and offers no file of it.
+        offered: check.violations.length === 0,
       };
       const notes = [
         flag && FLAGS[flag].toLowerCase(),
         ...check.violations.map((v) => `violation: ${v}`),
         ...check.warnings.map((w) => `warning: ${w}`),
       ].filter(Boolean);
-      console.log(`  ${entry.name} / ${key}${svg ? '' : ': no SVG'}${notes.length ? ` [${notes.join('; ')}]` : ''}`);
+      console.log(`  ${where}${svg ? '' : ': no SVG'}${notes.length ? ` [${notes.join('; ')}]` : ''}`);
+    }
+    if (!existsSync(runFile)) {
+      if (!Object.keys(tests).length) continue; // a folder that holds no run
+      console.warn(`! ${entry.name} has no run.json; its drawings show as not audited`);
     }
     contestants.push({
       id: entry.name,
-      model: run.model ?? modelFromName,
       label: run.label ?? run.model ?? modelFromName,
       effort: run.effort ?? effortFromName ?? '',
       provider: run.provider ?? '',
@@ -282,16 +300,21 @@ function describe(contestant, test) {
   return `${contestant.label}${contestant.effort ? ` (${contestant.effort})` : ''}, ${test.title.toLowerCase()}`;
 }
 
+/** The frame of a drawing that the reader can hold to see the reference in its place. `image` is the attributes of its picture. */
+const compareFrame = (contestant, test, image = '') =>
+  `<div class="frame compare" tabindex="0" role="img" aria-label="${escapeHtml(describe(contestant, test))}. Hold to compare with the reference."><img alt=""${image}></div>`;
+
+/** Where the picture of a drawing comes from: a file of the website, or the page itself. */
+function source({ svg, picture, to, offered }) {
+  if (siteDir && (picture || offered)) return ` loading="lazy" src="${escapeHtml(urlPath((picture ?? { to }).to))}"`;
+  if (picture) return ` src="data:${picture.mime};base64,${readFileSync(picture.file).toString('base64')}"`;
+  return ` src="data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}"`;
+}
+
 function shot(contestant, test, isOn) {
   const result = contestant.tests[test.key];
   const frame = result?.svg
-    ? `<div class="frame compare" tabindex="0" role="img" aria-label="${escapeHtml(describe(contestant, test))}. Hold to compare with the reference.">
-        <img alt="" decoding="async" ${siteDir
-          ? `loading="lazy" src="${escapeHtml((result.picture ?? result).href)}"`
-          : result.picture
-            ? `src="data:${result.picture.mime};base64,${readFileSync(result.picture.file).toString('base64')}"`
-            : `src="data:image/svg+xml;base64,${Buffer.from(result.svg).toString('base64')}"`}>
-      </div>`
+    ? compareFrame(contestant, test, ` decoding="async"${source(result)}`)
     : `<div class="frame empty"><span>${result ? 'No SVG produced' : 'Not run'}</span></div>`;
   return `<div ${mark('shot', test, isOn)}>
       ${frame}
@@ -324,14 +347,14 @@ function chips(result, inDrawer = false) {
 function placed(contestant, test, metric, spread) {
   const value = measure(metric, contestant.tests[test.key]);
   if (value === null) return { value: '<span class="val none">—</span>', meter: '', standing: null };
-  const { values, place } = spread[test.key][metric.key];
+  const { values, place, apart } = spread[test.key][metric.key];
   const below = values.filter((other) => other < value).length;
   const above = values.filter((other) => other > value).length;
   const standing = below === 0 ? 'Lowest' : above === 0 ? 'Highest' : `${ordinal(below + 1)} lowest`;
   return {
     value: `<span class="val">${escapeHtml(metric.show(value))}</span>`,
     meter: `<span class="meter"><i style="--p:${place(value).toFixed(4)}"></i></span>`,
-    standing: values.length > 1 ? `${standing} of ${values.length}` : null,
+    standing: apart ? `${standing} of ${values.length}` : values.length > 1 ? `The same for all ${values.length}` : null,
   };
 }
 
@@ -376,22 +399,23 @@ function notes(contestant, test, isOn) {
 /** Everything known about one run, for the drawer. The script fills in the drawing from the row's own. */
 function detail(contestant, test, spread) {
   const result = contestant.tests[test.key];
+  // The heading takes the focus when the keyboard opens the drawer.
   const head = `<header class="d-head">
-      <h2>${escapeHtml(contestant.label)}</h2>
+      <h2 tabindex="-1">${escapeHtml(contestant.label)}</h2>
       <p>${contestant.effort ? `<span class="effort">${escapeHtml(contestant.effort)}</span>` : ''}<span>${escapeHtml(test.title)}</span>${chips(result, true)}</p>
     </header>`;
   if (!result) return `${head}<p class="nothing">This test was not run.</p>`;
-  const { svg, bytes, picture, meta, href } = result;
-  const frame = svg
-    ? `<div class="frame compare" tabindex="0" role="img" aria-label="${escapeHtml(describe(contestant, test))}. Hold to compare with the reference."><img alt=""></div>`
-    : `<div class="frame empty"><span>No SVG produced</span></div>`;
+  const { svg, picture, meta, to, offered } = result;
+  const frame = svg ? compareFrame(contestant, test) : `<div class="frame empty"><span>No SVG produced</span></div>`;
   const method = meta.method ? (METHODS[meta.method] ?? { label: meta.method }) : null;
   const tokens = meta.tokens;
   // A harness that does not count reasoning apart leaves it null: its output is then one number, reasoning and all.
   const reasoned = tokens?.reasoning != null;
   const prompt = tokens ? (tokens.input ?? 0) + (tokens.cacheRead ?? 0) + (tokens.cacheWrite ?? 0) : 0;
   // The numbers of the table come first, as the table shows them. The list under them holds what the table has no room for.
-  const measures = METRICS.map((metric) => measureCell(contestant, test, metric, spread)).join('');
+  // The output tokens are left out here: the Tokens line below splits them into output and reasoning,
+  // and their total beside that line reads as a second, different number of output tokens.
+  const measures = METRICS.filter((metric) => metric.key !== 'out').map((metric) => measureCell(contestant, test, metric, spread)).join('');
   const part = (n, what) => `<span><b>${exact(n)}</b> ${what}</span>`;
   const facts = [
     ['Tokens', tokens && `<span class="parts">${[
@@ -400,7 +424,9 @@ function detail(contestant, test, spread) {
       // Cached means read back from the cache, the part of the prompt billed at the lower rate.
       part(prompt, `input${prompt ? `, ${Math.round(((tokens.cacheRead ?? 0) / prompt) * 100)}% cached` : ''}`),
     ].filter(Boolean).join('')}</span>${money(meta.costUsd) ? '<small>The cost is the API list price of these tokens.</small>' : ''}`, true],
-    ['SVG file', svg && `${picture ? 'Shown here as a picture of it. ' : ''}<a href="${escapeHtml(href)}">Open the SVG</a>`, true],
+    ['SVG file', svg && (offered
+      ? `${picture ? 'Shown here as a picture of it. ' : ''}<a href="${escapeHtml(urlPath(to))}">Open the SVG</a>`
+      : 'Not offered as a file: it failed the SVG check.'), true],
     ['Method', method && (method.title ? `${method.label}: ${method.title.toLowerCase()}` : method.label)],
     ['Context', meta.compactions > 0 ? `Compacted ${meta.compactions === 1 ? 'once' : `${meta.compactions} times`}. ${COMPACTED}` : null],
     ['Attempt', meta.attempt > 1 ? String(meta.attempt) : null],
@@ -412,16 +438,13 @@ function detail(contestant, test, spread) {
     .map(([term, value, isHtml]) => `<dt>${term}</dt><dd>${isHtml ? value : escapeHtml(value)}</dd>`)
     .join('');
   const explanation = explanationOf(result);
-  // A test with no call record shows the auditor's steps alone.
-  const calls = !result.did && Array.isArray(meta.calls) && meta.calls.length ? meta.calls : null;
   return `${head}
     ${frame}
     ${findings(result)}
     <dl class="measures">${measures}</dl>
     <dl class="facts">${facts}</dl>
     ${explanation ? `<section class="words"><h3>How and why, in its own words</h3>${prose(explanation)}</section>` : ''}
-    ${result.did?.html ?? ''}
-    ${calls ? `<section class="calls"><h3>What it did</h3><ol>${calls.map((step) => `<li>${step.calls ? `<span class="n" title="Tool call${/^\d+$/.test(step.calls) ? '' : 's'} ${escapeHtml(step.calls)}">${escapeHtml(step.calls)}</span>` : ''}<span>${escapeHtml(step.did)}</span></li>`).join('')}</ol></section>` : ''}`;
+    ${result.did?.html ?? ''}`;
 }
 
 function row(contestant, spread) {
@@ -451,7 +474,7 @@ function row(contestant, spread) {
  * The report's behaviour. It runs in the page, not here: its source is written into the report,
  * so it may use only its argument and the page itself.
  */
-function client(tests) {
+function client(testKeys) {
   const page = document.documentElement;
   const list = document.querySelector('.rows');
   const drawer = document.querySelector('.drawer');
@@ -460,7 +483,6 @@ function client(tests) {
   const sortKeys = new Set(heads.map((head) => head.dataset.sort));
   const rows = [...list.querySelectorAll('.row')];
   const values = new Map(rows.map((row) => [row, JSON.parse(row.dataset.vals)]));
-  const testKeys = Object.keys(tests);
 
   // What the reader has chosen. Whatever differs from the defaults is kept in the URL hash, so a link restores it.
   const defaults = { test: testKeys[0], layout: 'rows', sort: 'cost', by: testKeys[0], dir: 'asc', open: '' };
@@ -473,8 +495,8 @@ function client(tests) {
     const params = new URLSearchParams(location.hash.slice(1));
     Object.assign(state, defaults);
     for (const key of Object.keys(defaults)) if (params.has(key)) state[key] = params.get(key);
-    if (!tests[state.test]) state.test = defaults.test;
-    if (!tests[state.by]) state.by = defaults.by;
+    if (!testKeys.includes(state.test)) state.test = defaults.test;
+    if (!testKeys.includes(state.by)) state.by = defaults.by;
     if (!sortKeys.has(state.sort)) state.sort = defaults.sort;
     if (state.layout !== 'grid') state.layout = 'rows';
     if (state.dir !== 'desc') state.dir = 'asc';
@@ -496,6 +518,7 @@ function client(tests) {
 
   // The order is set when a heading is clicked and then kept: switching tests leaves every
   // contestant where it is, so a drawing can be compared with the one that replaces it.
+  // The page arrives in the order it opens with, so this moves a row only when the reader asks for another.
   function order() {
     const sign = state.dir === 'desc' ? -1 : 1;
     const rank = (row) => Number(row.dataset.rank);
@@ -517,13 +540,15 @@ function client(tests) {
       each.querySelector('.name').setAttribute('aria-expanded', String(each === row));
     }
     page.classList.toggle('has-drawer', Boolean(row));
-    drawer.classList.toggle('is-open', Boolean(row));
     drawer.inert = !row;
     if (!row) return; // the last run stays in place while the drawer slides away
     const run = state.open + ' ' + state.test;
     if (run === drawn) return;
     drawn = run;
+    // Another run takes the place of the one that holds the focus: the focus goes to the new run's heading.
+    const hadFocus = drawerBody.contains(document.activeElement);
     drawerBody.replaceChildren(row.querySelector('template[data-test="' + state.test + '"]').content.cloneNode(true));
+    if (hadFocus) drawerBody.querySelector('.d-head h2').focus({ preventScroll: true });
     const drawing = row.querySelector('.shot[data-test="' + state.test + '"] img');
     const large = drawerBody.querySelector('.frame img');
     if (drawing && large) large.src = drawing.src;
@@ -538,15 +563,20 @@ function client(tests) {
 
   function draw() {
     page.dataset.layout = state.layout;
-    for (const element of list.querySelectorAll('[data-test]')) {
+    for (const element of list.querySelectorAll('[data-test]:not(template)')) {
       element.classList.toggle('on', element.dataset.test === state.test);
     }
     for (const input of document.querySelectorAll('.switch input')) input.checked = state[input.name] === input.value;
     for (const head of heads) {
       const key = head.dataset.sort;
       // A heading shows the arrow only while the numbers under it are the ones the rows are ordered by.
-      if (key === state.sort && (key === 'name' || state.by === state.test)) head.dataset.dir = state.dir;
+      const ordersRows = key === state.sort && (key === 'name' || state.by === state.test);
+      if (ordersRows) head.dataset.dir = state.dir;
       else delete head.dataset.dir;
+      // The arrow is drawn by the styles alone: this says the same to a screen reader.
+      head.setAttribute('aria-pressed', String(ordersRows));
+      if (ordersRows) head.setAttribute('aria-description', state.dir === 'asc' ? 'Ordered from first to last, or lowest to highest' : 'Ordered from last to first, or highest to lowest');
+      else head.removeAttribute('aria-description');
     }
     drawDrawer();
   }
@@ -557,10 +587,12 @@ function client(tests) {
     writeHash();
   }
 
-  function open(id, { reveal = false } = {}) {
+  /** Shows a run in the drawer. `reveal` scrolls its row into view, and `focus` moves the keyboard into the drawer. */
+  function open(id, { reveal = false, focus = false } = {}) {
     state.open = id;
     update();
     if (reveal && id) rowFor(id).scrollIntoView({ block: 'nearest' });
+    if (focus && id) drawerBody.querySelector('.d-head h2').focus({ preventScroll: true });
   }
 
   function step(by) {
@@ -571,8 +603,9 @@ function client(tests) {
 
   function close() {
     const row = rowFor(state.open);
+    const inDrawer = drawer.contains(document.activeElement);
     open('');
-    if (row && drawer.contains(document.activeElement)) row.querySelector('.name').focus();
+    if (row && inDrawer) row.querySelector('.name').focus();
   }
 
   document.addEventListener('change', (event) => {
@@ -625,13 +658,13 @@ function client(tests) {
   window.addEventListener('blur', release);
 
   list.addEventListener('click', (event) => {
-    if (heldInRow) { // the end of a hold, not a click
-      heldInRow = false;
-      return;
-    }
-    if (event.target.closest('a')) return;
+    // The click that ends a hold is no click. A hold let go outside the rows ends with no click at all,
+    // and a key pressed after it is not part of it: a click made with the keyboard has no `detail`.
+    const endsHold = heldInRow && event.detail !== 0;
+    heldInRow = false;
+    if (endsHold) return;
     const row = event.target.closest('.row');
-    if (row) open(state.open === row.dataset.id ? '' : row.dataset.id);
+    if (row) open(state.open === row.dataset.id ? '' : row.dataset.id, { focus: event.detail === 0 });
   });
 
   drawer.querySelector('.drawer-close').addEventListener('click', close);
@@ -662,6 +695,7 @@ function client(tests) {
     if (!state.open) return;
     if (event.key === 'Escape') close();
     if (event.target.closest('input')) return; // arrow keys move a focused switch
+    if (drawer.contains(event.target) && event.key.startsWith('Arrow')) return; // and scroll the drawer that holds the focus
     const by = { ArrowDown: 1, j: 1, ArrowUp: -1, k: -1 }[event.key];
     if (by) {
       event.preventDefault();
@@ -695,19 +729,14 @@ const SHARED_STYLE = `
     color-scheme: light dark;
     --paper: #eef0f2; --card: #fafbfc; --ink: #1d2127; --soft: #5c646e; --rule: #d6dade;
     --flame: #e8771a; --fail: #c0392b; --unverified: #5f6772; --accent: #1f6feb;
-    /* Under the pointer a row sinks below the paper; the chosen one rises to the drawer's colour. */
-    --hover: #e3e6ea;
     --reference: url("${reference}");
-    /* A drawing in a row is the reference at half size, and a row is as tall as its drawing. */
-    --shot-w: 300px; --shot-h: 153px; --pad: 7px;
-    --who: 180px; --num: 76px; --gap: 16px; --edge: 24px;
-    /* The drawer takes everything the rows can spare: all but the name, the drawing and the numbers. */
-    --drawer: clamp(500px, calc(100vw - 960px), 900px);
-    --surface: var(--paper);
+    /* A drawing in a row is the reference at half size. */
+    --shot-w: 300px;
+    --who: 180px; --gap: 16px; --edge: 24px;
   }
   @media (prefers-color-scheme: dark) {
     :root { --paper: #15171a; --card: #1e2125; --ink: #eceef1; --soft: #9aa2ad; --rule: #2f343a;
-            --flame: #ff9a3d; --fail: #ff6f5e; --unverified: #a3aab4; --accent: #6ea8ff; --hover: #0d0f11; }
+            --flame: #ff9a3d; --fail: #ff6f5e; --unverified: #a3aab4; --accent: #6ea8ff; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink);
@@ -715,7 +744,6 @@ const SHARED_STYLE = `
   h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; }
   button { font: inherit; color: inherit; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   .frame { position: relative; aspect-ratio: 600 / 306; background: #fff; border: 2px solid var(--ink);
            border-radius: 4px; overflow: hidden; }
@@ -743,6 +771,16 @@ const html = `<!doctype html>
 <title>fine-mark report</title>
 <meta name="description" content="A benchmark: AI models redraw the same meme as SVG, once from memory and once from the original.">
 <style>${SHARED_STYLE}
+  :root {
+    /* Under the pointer a row sinks below the paper. */
+    --hover: #e3e6ea;
+    /* A row is as tall as its drawing. */
+    --shot-h: 153px; --pad: 7px; --num: 76px;
+    /* The drawer takes everything the rows can spare: all but the name, the drawing and the numbers. */
+    --drawer: clamp(500px, calc(100vw - 960px), 900px);
+  }
+  @media (prefers-color-scheme: dark) { :root { --hover: #0d0f11; } }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   main { padding: 0 var(--edge) 64px; }
   main:focus-visible { outline: none; }
   /* The rows scroll in their own pane, not with the page, so their scrollbar stays beside them when the drawer opens. */
@@ -753,10 +791,10 @@ const html = `<!doctype html>
   /* A window too narrow for two panes gives the open drawer the only scrollbar. */
   @media (max-width: 1040px) { html.has-drawer { overflow: hidden; } }
 
-  .frame.compare::after { background: #fff var(--reference) center / 100% 100% no-repeat; }
   .frame.compare { cursor: pointer; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
   .frame.compare img { pointer-events: none; }
-  .frame.compare::after { content: ""; position: absolute; inset: 0; opacity: 0; }
+  /* The reference lies over the drawing, and shows while the drawing is held. */
+  .frame.compare::after { content: ""; position: absolute; inset: 0; opacity: 0; background: #fff var(--reference) center / 100% 100% no-repeat; }
   .frame.compare.is-comparing::after { opacity: 1; }
   .frame.compare.is-comparing { border-color: var(--accent); }
   .frame.empty { display: grid; place-items: center; background: transparent; border-style: dashed; border-color: var(--rule);
@@ -807,11 +845,11 @@ const html = `<!doctype html>
   [data-k="size"], [data-sort="size"] { --col: 7; }
   [data-sort="name"] { --col: 1; } .colhead.cap { --col: 2; } .colhead.said-head { --col: -2; }
 
-  /* One contestant. Only the test on show takes part. */
+  /* One contestant. Only the test on show takes part. The chosen row rises to the drawer's colour. */
   .row { margin: 0 calc(-1 * var(--edge)); padding: var(--pad) var(--edge); border-bottom: 1px solid var(--rule);
-         background: var(--surface); cursor: pointer; scroll-margin-top: calc(var(--shot-h) + 48px); }
-  .row:hover { --surface: var(--hover); }
-  .row.is-selected { --surface: var(--card); }
+         background: var(--paper); cursor: pointer; scroll-margin-top: calc(var(--shot-h) + 48px); }
+  .row:hover { background: var(--hover); }
+  .row.is-selected { background: var(--card); }
   .row > .num:not(.on), .row > .notes:not(.on), .marks:not(.on), .shot:not(.on) { display: none; }
   .who { min-width: 0; }
   .who h2 { font-size: 16px; line-height: 1.2; }
@@ -848,17 +886,6 @@ const html = `<!doctype html>
     }
     /* Too narrow for a line of columns: the numbers gather beside the drawing, each under its own name. */
     @media (max-width: 1040px) {
-      .head { position: static; grid-template-columns: minmax(0, var(--shot-w)) minmax(0, 1fr); grid-template-rows: auto auto;
-              row-gap: 12px; padding-bottom: 12px; }
-      .head > .colhead { display: none; }
-      .brand { grid-area: 1 / 1 / 2 / -1; }
-      .head > .reference { grid-area: 2 / 1; }
-      .about { grid-area: 2 / 2; flex-direction: column; justify-content: start; gap: 12px; }
-      .tools { align-items: start; text-align: left; }
-      .switch.tests { position: fixed; z-index: 4; left: 50%; bottom: 12px; transform: translateX(-50%); flex-direction: row;
-                      background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 4px var(--paper); }
-      .switch.tests kbd { display: none; }
-      main { padding-bottom: 88px; }
       .row { height: auto; grid-template-columns: var(--shot-w) repeat(3, minmax(0, 1fr)); row-gap: 8px; padding-block: 12px; }
       .who { grid-column: 2 / -1; }
       .shot.on { grid-column: 1; grid-row: 1 / span 3; }
@@ -867,8 +894,6 @@ const html = `<!doctype html>
       [data-k="calls"] { --col: 2; --line: 3; } [data-k="size"] { --col: 3; --line: 3; }
     }
     @media (max-width: 640px) {
-      .head { grid-template-columns: minmax(0, 1fr); }
-      .about { grid-area: 3 / 1; }
       .row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .who { grid-column: 1 / -1; }
       .shot.on { grid-column: 1 / -1; grid-row: 2; }
@@ -899,15 +924,23 @@ const html = `<!doctype html>
     .row.is-selected .name:focus-visible { outline-color: currentColor; }
     .who h2 { font-size: 15px; }
     .sub { margin: 0; }
+  }
+
+  /* In either layout, a window too narrow for a line of columns stacks the heading and drops the columns' names. */
+  html[data-layout] {
     @media (max-width: 1040px) {
-      .head { position: static; grid-template-columns: minmax(0, var(--shot-w)) minmax(0, 1fr); row-gap: 12px; padding-bottom: 12px;
-              grid-template-rows: auto auto; }
+      .head { position: static; grid-template-columns: minmax(0, var(--shot-w)) minmax(0, 1fr); grid-template-rows: auto auto;
+              row-gap: 12px; padding-bottom: 12px; }
       .head > .colhead { display: none; }
       .brand { grid-area: 1 / 1 / 2 / -1; }
       .head > .reference { grid-area: 2 / 1; }
       .about { grid-area: 2 / 2; flex-direction: column; justify-content: start; gap: 12px; }
       .tools { align-items: start; text-align: left; }
-      .hint { display: none; }
+      /* The test switch stays at the foot of the window, over the drawer too, so an open run can be seen in the other test. */
+      .switch.tests { position: fixed; z-index: 6; left: 50%; bottom: 12px; transform: translateX(-50%); flex-direction: row;
+                      background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink), 0 0 0 4px var(--paper); }
+      .switch.tests kbd { display: none; }
+      main, .drawer-body { padding-bottom: 88px; }
     }
     @media (max-width: 640px) {
       .head { grid-template-columns: minmax(0, 1fr); }
@@ -919,7 +952,7 @@ const html = `<!doctype html>
   .drawer { position: fixed; inset: 0 0 0 auto; z-index: 5; width: min(var(--drawer), 100vw); display: flex; flex-direction: column;
             background: var(--card); border-left: 3px solid var(--ink); transform: translateX(100%); visibility: hidden;
             transition: transform 0.18s ease-out, visibility 0s 0.18s; }
-  .drawer.is-open { transform: none; visibility: visible; transition-delay: 0s; }
+  html.has-drawer .drawer { transform: none; visibility: visible; transition-delay: 0s; }
   @media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
   /* The page makes room for the drawer where it can do so without rearranging the rows; elsewhere the drawer lies over it. */
   @media (min-width: 1460px) { html.has-drawer main { margin-right: var(--drawer); } }
@@ -959,14 +992,7 @@ const html = `<!doctype html>
   .drawer section > * + * { margin-top: 8px; }
   .words { max-width: 62ch; line-height: 1.55; }
   .words ul { padding-left: 22px; }
-  .calls ol { list-style: none; }
-  .calls li { display: grid; grid-template-columns: 5.5ch minmax(0, 1fr); gap: 0 10px; }
-  .calls .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .calls li > span:only-child { grid-column: 2; }
   .words code { font-size: 12px; }
-  .calls { font-size: 13px; color: var(--soft); }
-  .calls h3 { color: var(--ink); }
-  .calls li + li { margin-top: 3px; }
 ${CALLS_STYLE}
 </style>
 </head>
@@ -988,7 +1014,7 @@ ${CALL_SYMBOLS}
         <p class="hint">Click a contestant row for full details. Press and hold any drawing to swap in the original and compare.</p>
       </div>
       <div class="tools">
-        <fieldset class="switch layouts">
+        <fieldset class="switch">
           <legend class="sr-only">Layout</legend>
           <label><input type="radio" name="layout" value="rows" checked><span>Rows</span></label>
           <label><input type="radio" name="layout" value="grid"><span>Grid</span></label>
@@ -1011,7 +1037,7 @@ ${CALL_SYMBOLS}
   <div class="drawer-body"></div>
 </aside>
 <script>
-(${client.toString()})(${JSON.stringify(Object.fromEntries(TESTS.map((test) => [test.key, test.title])))});
+(${client.toString()})(${JSON.stringify(TEST_KEYS)});
 </script>
 </body>
 </html>
@@ -1019,26 +1045,27 @@ ${CALL_SYMBOLS}
 
 const out = siteDir ? path.join(siteDir, 'index.html') : path.join(root, 'report.html');
 if (siteDir) {
+  /** Puts one file of the website in its place: the text given, or a copy of the file `from`. */
+  const place = (to, { text, from }) => {
+    const file = path.join(siteDir, to);
+    mkdirSync(path.dirname(file), { recursive: true });
+    if (from) copyFileSync(from, file);
+    else writeFileSync(file, text);
+  };
   for (const contestant of contestants) {
-    for (const { svg, href, picture, did } of Object.values(contestant.tests)) {
-      for (const { from, to } of did?.files ?? []) {
-        mkdirSync(path.dirname(path.join(siteDir, to)), { recursive: true });
-        copyFileSync(from, path.join(siteDir, to));
-      }
-      if (!svg) continue;
-      const file = path.join(siteDir, href);
-      mkdirSync(path.dirname(file), { recursive: true });
-      writeFileSync(file, svg);
-      if (picture) copyFileSync(picture.file, path.join(siteDir, picture.href));
+    for (const { svg, to, offered, picture, did } of Object.values(contestant.tests)) {
+      for (const file of did?.files ?? []) place(file.to, file);
+      if (svg && offered) place(to, { text: svg });
+      if (picture) place(picture.to, { from: picture.file });
     }
   }
-  copyFileSync(referenceFile, path.join(siteDir, reference));
+  place(reference, { from: referenceFile });
   // GitHub Pages serves the files as they are when this file is present.
-  writeFileSync(path.join(siteDir, '.nojekyll'), '');
+  place('.nojekyll', { text: '' });
 }
 writeFileSync(out, html);
 writeFileSync(
   path.join(path.dirname(out), GUIDE),
-  guidePage({ root, style: SHARED_STYLE, report: siteDir ? './' : path.basename(out), tests: TESTS, metrics: METRICS, credit: CREDIT }),
+  guidePage({ style: SHARED_STYLE, report: siteDir ? './' : path.basename(out), tests: TESTS, metrics: METRICS, credit: CREDIT }),
 );
-console.log(`wrote ${path.relative(process.cwd(), out) || path.basename(out)} (${contestants.length} contestant${contestants.length === 1 ? '' : 's'}, ${(html.length / 1024).toFixed(0)} KB)`);
+console.log(`wrote ${shownPath(out)} (${contestants.length} contestant${contestants.length === 1 ? '' : 's'}, ${(html.length / 1024).toFixed(0)} KB)`);

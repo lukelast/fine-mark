@@ -6,20 +6,22 @@
 // stamps it, the time `at`:
 //   prompt    a message sent to the contestant: `text`
 //   call      a tool call the model made: `number`, `tool`, `input` (an object when the harness logs
-//             one, else a string), `waitsFor`, the numbers of earlier calls, when this call only
-//             waits for what those calls started, and `request`, a name that the calls of one reply
-//             of the model share, when the harness lets one reply make several calls
+//             one, else a string), `waitedFor`, the numbers of earlier calls, when this call only
+//             waited for what those calls started (an empty list when the log does not say which),
+//             and `request`, a name that the calls of one reply of the model share, when the harness
+//             lets one reply make several calls
 //   ran       one action a call ran, where the harness logs that apart: `text`, the `number` of the call
-//             that started it when that is not the call made last, `startedMs` when the log gives the
-//             time it started, and `unsure`, the numbers of the calls that were running at that time,
-//             when the log leaves open which of them started it
+//             that started it, `startedMs` when the log gives the time it started, and `unsure`, the
+//             numbers of the calls that were running at that time, when the log leaves open which of
+//             them started it. An action with no `number` belongs to the call made last.
 //   result    what a call returned: `number`, `text`, `pictures`
 //   reply     what the contestant said: `text`
 //   thinking  the reasoning or reasoning summary the harness kept: `text`
 //   system    something the harness did: `text`, `compaction` when it replaced the earlier
 //             conversation with a summary because the context was full, and `memory` when it gave the
 //             session its notes on earlier sessions
-//   unknown   an entry this reader does not recognise: `text`. Nothing is dropped silently.
+//   unknown   an entry this reader does not recognise: `text`. No part of the conversation is dropped
+//             silently. Claude Code also logs its own bookkeeping, which is left out: see CLAUDE_GIVEN.
 // A picture is { mime, data } when the log holds the bytes, { mime, file } when it names the harness's
 // own copy, and { mime, viewed } when it names only the file the call viewed.
 // Antigravity stamps a step when it starts, not when it ends, so its first turn ends at the start of
@@ -69,6 +71,12 @@ function parsed(input) {
 
 // --- Claude Code ---
 
+// Claude Code logs the conversation as `user` and `assistant` entries. Beside them it logs attachments.
+// These kinds put something into the session that the contestant could read: a file, the listing of a
+// folder, instruction files and memory, a message that arrived while it worked, a note that a file
+// changed. Every other attachment and entry is the harness's own settings and bookkeeping.
+const CLAUDE_GIVEN = new Set(['file', 'directory', 'instructions', 'queued_command', 'edited_text_file', 'compact_file_reference', 'hook_additional_context']);
+
 function claudeSession(entries) {
   const session = newSession('Claude Code');
   const numbers = new Map();
@@ -79,6 +87,10 @@ function claudeSession(entries) {
     if (entry.type === 'system' && entry.subtype === 'compact_boundary') {
       const { preTokens, postTokens } = entry.compactMetadata ?? {};
       session.events.push({ turn, at, kind: 'system', compaction: true, text: `Claude Code compacted the session's context here, from ${preTokens} tokens to ${postTokens}.` });
+    }
+    if (entry.type === 'attachment' && CLAUDE_GIVEN.has(entry.attachment?.type)) {
+      const memory = (entry.attachment.files ?? []).some((file) => file.type === 'AutoMem');
+      session.events.push({ turn, at, kind: 'system', ...(memory ? { memory: true } : {}), text: `Claude Code put this into the session (${entry.attachment.type}): ${JSON.stringify(entry.attachment)}` });
     }
     if (entry.type !== 'user' && entry.type !== 'assistant') continue;
     if (entry.isCompactSummary) continue; // the harness's own summary of the session so far, not a message to the contestant
@@ -93,9 +105,9 @@ function claudeSession(entries) {
     if (turn === 1) {
       session.start ??= entry.timestamp;
       session.end = entry.timestamp ?? session.end;
-      if (entry.type === 'assistant' && entry.message?.model) session.models.add(entry.message.model);
-      if (entry.type === 'assistant' && entry.effort) session.efforts.add(entry.effort);
     }
+    if (entry.type === 'assistant' && entry.message?.model) session.models.add(entry.message.model);
+    if (entry.type === 'assistant' && entry.effort) session.efforts.add(entry.effort);
     for (const part of parts) {
       if (part.type === 'thinking') push({ kind: 'thinking', text: part.thinking });
       else if (part.type === 'text' && entry.type === 'assistant') push({ kind: 'reply', text: part.text });
@@ -146,8 +158,9 @@ function codexSession(entries) {
       turn++;
       if (turn === 1) session.start = entry.timestamp;
     }
-    if (entry.type === 'event_msg' && payload.type === 'task_complete' && turn === 1) session.end = entry.timestamp;
-    if (entry.type === 'turn_context' && turn <= 1) {
+    // A turn that was stopped early ends too. Its `turn_aborted` event is not in CODEX_EVENTS, so the record shows it.
+    if (entry.type === 'event_msg' && ['task_complete', 'turn_aborted'].includes(payload.type) && turn === 1) session.end = entry.timestamp;
+    if (entry.type === 'turn_context') {
       if (payload.model) session.models.add(payload.model);
       if (payload.effort) session.efforts.add(payload.effort);
     }
@@ -158,10 +171,16 @@ function codexSession(entries) {
     else if (entry.type === 'event_msg' ? !CODEX_EVENTS.has(kind) : !CODEX_ENTRIES.has(kind)) push({ kind: 'unknown', text: `${entry.type === 'event_msg' ? 'event ' : ''}${kind}: ${JSON.stringify(payload)}` });
     if (entry.type === 'event_msg' && payload.type === 'item_completed') {
       const item = payload.item ?? {};
-      // What a call did once it ran: the exact command line, the image it opened or the file it changed.
-      const ran = item.type === 'CommandExecution' ? (item.command ?? []).slice(2).join(' ') || JSON.stringify(item.command)
+      // What a call did once it ran: the exact command line, the image it opened, the file it changed, the
+      // page it fetched, the outside tool it used or the agent it started. record.mjs marks the last three.
+      // A command is logged as the words that started it: the shell, the shell's flags, then the command line.
+      const words = item.command ?? [];
+      const ran = item.type === 'CommandExecution' ? (/^-/.test(words.at(-2) ?? '') ? words.at(-1) : words.join(' '))
         : item.type === 'ImageView' ? `view image ${item.path}`
         : item.type === 'FileChange' ? Object.entries(item.changes ?? {}).map(([file, change]) => `${change.type} file ${file}`).join(', ')
+        : item.type === 'Extension' && item.kind === 'web.search' ? `web search ${item.action?.url ?? item.query ?? ''}`
+        : item.type === 'McpToolCall' ? `mcp tool ${item.server}.${item.tool} ${JSON.stringify(item.arguments ?? {})}`
+        : item.type === 'SubAgentActivity' ? `sub-agent ${item.kind} ${item.agent_path ?? ''}`
         : null;
       if (ran !== null) {
         push({ kind: 'ran', text: ran });
@@ -225,8 +244,9 @@ function codexSession(entries) {
   }
   // A log that gives no start time: the action goes to the call made last, or to the call that one waited for.
   for (const action of actions.filter((each) => !Number.isFinite(each.startedMs))) action.event.number = waitedFor(action.during).at(-1) ?? action.during;
+  // A wait that names its session through a variable finds no call: its list is empty.
   for (const event of session.events) {
-    if (event.kind === 'call' && waits.has(event.number) && waitedFor(event.number).length) event.waitsFor = waitedFor(event.number);
+    if (event.kind === 'call' && waits.has(event.number)) event.waitedFor = waitedFor(event.number);
   }
   return sawCodex ? session : null;
 }
@@ -256,7 +276,7 @@ function antigravitySession(entries, log) {
     if (entry.type === 'USER_INPUT') {
       push({ kind: 'prompt', text: entry.content ?? '' });
     } else if (entry.type === 'PLANNER_RESPONSE') {
-      if (turn === 1 && entry.model) {
+      if (entry.model) {
         const { model, effort } = splitAntigravityModel(entry.model);
         session.models.add(model);
         if (effort) session.efforts.add(effort);
@@ -365,6 +385,11 @@ export function readT3Thread(threadId) {
 
 /** The session a log holds, or null when no harness this reader knows wrote it. */
 export function readSession(log) {
-  const entries = [...jsonLines(readFileSync(log, 'utf8'))];
-  return codexSession(entries) ?? antigravitySession(entries, log) ?? claudeSession(entries);
+  const text = readFileSync(log, 'utf8');
+  const entries = [...jsonLines(text)];
+  const session = codexSession(entries) ?? antigravitySession(entries, log) ?? claudeSession(entries);
+  // A log that is still being written, or was cut, ends in a line that is no JSON. The test's record must say so.
+  const broken = text.split('\n').filter((line) => line.trim()).length - entries.length;
+  if (session && broken) session.events.push({ turn: 1, at: null, kind: 'unknown', text: `${broken} line${broken === 1 ? '' : 's'} of the log could not be read as JSON: the log is cut or still being written` });
+  return session;
 }

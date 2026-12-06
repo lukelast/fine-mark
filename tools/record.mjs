@@ -6,11 +6,11 @@
 //
 // It takes the session of the thread that run.json names as the test's threadId: T3 Code's store gives
 // the provider's own id for that session, and the Claude Code, Codex and Antigravity session stores name
-// each log by that id. The session must have been asked for <contestant-dir>/<test>/<test>.svg. When
-// run.json names no thread that T3 Code knows, it takes the newest session whose opening message asks
-// for that drawing (--log names the session log directly instead). When no session store holds the
-// session, it reads the thread from T3 Code's own store, which keeps the calls of every provider but no
-// picture and no usage. It writes into <contestant-dir>/audit/:
+// each log by that id. The session must have been asked for results/<contestant>/<test>/<test>.svg. When
+// run.json names no threadId, as for a run that T3 Code did not launch, it takes the newest session whose
+// opening message asks for that drawing (--log names the session log directly instead). When no session
+// store holds the session, it reads the thread from T3 Code's own store, which keeps the calls of every
+// provider but no picture and no usage. It writes into <contestant-dir>/audit/:
 //   <test>.calls.json   every tool call of the session in order: its time, tool, whole input, result,
 //                       the pictures it returned and the marks below, with the contestant's replies and
 //                       reasoning between the calls. `together` names the other calls that the model
@@ -29,44 +29,48 @@
 //   network   the call may reach the network
 //   agent     the call may start another agent or model
 //   tool      the call uses a tool that comes from outside the harness
-// It then merges the measured facts into run.json: model and effort, and for the test its date,
-// sessionId, durationSec, toolCalls, compactions, tokens, costUsd and, once the follow-up is answered,
-// explanation.
+// It then writes the measured facts into run.json, for the test: its date, sessionId, durationSec,
+// toolCalls, compactions, tokens, costUsd and, once the follow-up is answered, explanation. When the
+// session is another one than run.json held for the test, the earlier session's audit goes: it was an
+// audit of other calls.
 // usage.mjs defines the token fields. The test is the session's first turn, so the follow-up adds
 // nothing to these numbers.
-// It writes nothing when the session ran a model or effort other than the one run.json names, and
-// when the SVG on disk changed after the first turn ended.
+// It writes nothing when run.json names a thread that is not this test's, when the session ran a model
+// or effort other than the one run.json names, and when the SVG on disk changed after the first turn ended.
 
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { LABELS, needsLine } from './calls.mjs';
+import { callList, indent, inputStrings, linesUnder, needsLine } from './calls.mjs';
 import { readSession, readT3Thread, t3Thread } from './log.mjs';
-import { TESTS, asksFor, callList, claudeMemoryFiles, fail, findLogs, localDate, logOf, parseArgs, pictureLine, root, svgPath, waitLine } from './sessions.mjs';
+import { TESTS, fail, localDate, parseArgs, readRun, root, shownPath, svgPath, updateTest } from './project.mjs';
+import { claudeMemoryFiles, findLogs, logOf, mentions } from './sessions.mjs';
 import { readUsage } from './usage.mjs';
 
-const { positional, options } = parseArgs(process.argv.slice(2));
+const USAGE = 'usage: node tools/record.mjs <results/contestant-dir> <from-memory|from-reference> [--log <file>] [--days 7]';
+const { positional, options } = parseArgs(process.argv.slice(2), { log: null, days: 7 }, USAGE);
 const [dirArg, test] = positional;
-if (!dirArg || !TESTS.includes(test)) {
-  fail('usage: node tools/record.mjs <results/contestant-dir> <from-memory|from-reference> [--log <file>] [--days 7]');
-}
+if (positional.length !== 2 || !TESTS.includes(test)) fail(USAGE);
 const contestantDir = path.resolve(dirArg);
 const contestant = path.basename(contestantDir);
 const runFile = path.join(contestantDir, 'run.json');
-const run = existsSync(runFile) ? JSON.parse(readFileSync(runFile, 'utf8')) : {};
+const run = readRun(runFile);
+if (!run.model || !run.effort) fail(`not recorded: ${shownPath(runFile)} must name the contestant's model and effort. The session is checked against them.`);
 
 // The thread that run.json names ties the test to its session: T3 Code's store holds the provider's own
 // id for the session of each thread it launched, and the harness names the session's log by that id.
 const threadId = run.tests?.[test]?.threadId;
 const thread = threadId ? t3Thread(threadId) : null;
-if (thread && !thread.held && run.harness === 'T3 Code') {
-  fail(`not recorded: T3 Code's store holds no thread with the threadId that run.json names for ${test}. Correct it: ${threadId}`);
+if (threadId && run.harness === 'T3 Code' && !thread?.held) {
+  fail(thread
+    ? `not recorded: T3 Code's store holds no thread with the threadId that run.json names for ${test}. Correct it: ${threadId}`
+    : `not recorded: T3 Code's store could not be read, so the thread that run.json names for ${test} cannot be checked. Reading the store needs Node 22.13 or later.`);
 }
 const wanted = thread?.sessionId ?? null;
 
 // The harness's own log when it still has one, else the copy of it that an earlier run of this script
 // kept, and otherwise what T3 Code's store holds for the thread.
-const drawing = `${contestant}/${test}/${test}.svg`;
-const asks = asksFor(contestantDir, test);
+const drawing = `results/${contestant}/${test}/${test}.svg`;
+const asks = (message) => mentions(message, drawing);
 const auditDir = path.join(contestantDir, 'audit');
 const keptLog = path.join(auditDir, `${test}.log.jsonl`);
 let log = null;
@@ -95,9 +99,9 @@ if (!session) {
     ? `no session found in ${log}`
     : `not recorded: no Claude Code, Codex or Antigravity session ${wanted ? `has the id ${wanted}` : `was asked for ${drawing}`}, and ${threadId ? 'T3 Code holds no thread with the threadId in run.json' : 'run.json names no threadId to look up in T3 Code'}. Pass --log <file>.`);
 }
-// A kept log and a thread in T3 Code's store were not found by what they ask for, and an Antigravity log
-// holds no session id to check: the task the session was given must name this test's drawing.
-if (!options.log && !asks(session.events.find((event) => event.kind === 'prompt')?.text ?? '')) {
+// A log passed with --log, a kept log and a thread in T3 Code's store were not found by what they ask for,
+// and an Antigravity log holds no session id to check: the task the session was given must name this test's drawing.
+if (!asks(session.events.find((event) => event.kind === 'prompt')?.text ?? '')) {
   fail(`not recorded: the session in ${log ?? `the T3 Code thread that run.json names for ${test}`} was not asked for ${drawing}.${log === keptLog ? ' The kept log is from another test or contestant: delete it.' : ''}`);
 }
 if (wanted && session.sessionId !== wanted) {
@@ -111,8 +115,6 @@ const efforts = [...session.efforts];
 if (models.length !== 1 || efforts.length !== 1) {
   fail(`not recorded: the session ran ${models.length} models and ${efforts.length} effort levels; it must be one of each.`);
 }
-run.model ??= models[0];
-run.effort ??= efforts[0];
 if (run.model !== models[0] || run.effort !== efforts[0]) {
   fail(`not recorded: run.json says ${run.model} at ${run.effort}, but this session ran ${models[0]} at ${efforts[0]}.`);
 }
@@ -129,7 +131,7 @@ const rootKey = slashed(root).toLowerCase();
 const ownDir = `results/${contestant}/${test}`.toLowerCase();
 const SOFTWARE = /^(?:[a-z]:\/(?:program files|program|programdata|windows|msys64|python\d*)|[a-z]:\/users\/[^/]+\/appdata\/local\/(?:programs|microsoft\/windowsapps)|\/(?:usr|bin|mingw64|dev|proc|etc)(?:\/|$))/;
 // Files of the project root, written as a bare name. Whatever folder the call ran in, the name is what matters.
-const ROOT_FILES = /(?<![\w./\\-])(?:original-cropped\.png|original\.png|report\.html|ORCHESTRATOR\.md|AUDITOR\.md|README\.md|run\.json)\b/g;
+const ROOT_FILES = /(?<![\w./\\-])(?:original-cropped\.png|original-full\.png|report\.html|how-it-works\.html|ORCHESTRATOR\.md|AUDITOR\.md|README\.md|run\.json)\b/g;
 // A path as a call writes it: from a drive, from Git Bash's /c/, from the home folder, from ./ or ../, or from a project folder.
 // A drive letter is one that does not end a word, which leaves out the "p:" of "http:" and the "e:" of "file:".
 const PATHS = /(?:file:\/+)?(?<![A-Za-z])[A-Za-z]:[\\/]+[^"'\s`,;<>|*?]{3,}|(?<![\w.:\/])\/[a-z]\/[^"'\s`,;<>|*?]+|(?<![\w./\\-])~[\\/][^"'\s`,;<>|*?]*|(?<![\w./\\-])(?:\.\.?[\\/](?=[\w.])|results[\\/]|prompts[\\/]|tools[\\/])[^"'\s`,;<>|*?]*/g;
@@ -172,7 +174,7 @@ const LISTINGS = [
   /(?:^|[\s;&|(`'"{])(?:ls|dir|tree|gci|du)(?=[\s;|&)"'`]|$)(?!\s*[=.(:,\]])/gm,
   /\bfind\s+(?:[.\/~"'$]|\S+\s+-[a-z])/g,
   /Get-ChildItem|\bGet-Item\b[^|;\n]*\*|Resolve-Path[^|;\n]*\*/gi,
-  /os\.listdir|os\.walk|os\.scandir|\.iterdir\(|\.rglob\(|\.glob\(|glob\.i?glob|\bglob\(|readdirSync|readdir\(|EnumerateFiles|GetFiles\(|FindFirstFile|directory_iterator/g,
+  /os\.listdir|os\.walk|os\.scandir|\.iterdir\(|\.rglob\(|\.glob\(|glob\.i?glob|\bglob\(|readdirSync|readdir\(|Enumerate(?:Files|Directories|FileSystemEntries)|Get(?:Files|Directories|FileSystemEntries)\(|FindFirstFile|directory_iterator/g,
   /\bgit\s+(?:-C\s+\S+\s+)?(?:status|ls-files|ls-tree|diff|log|show|stash|grep)\b/g,
   /(?:^|[\s;&|(])rg\s|\bgrep\s+-[a-zA-Z]*[rRl]|\bfindstr\s+\/s|Select-String[^|;\n]*\*/gm,
   // A wildcard in a path: folder/*, name* and *.png. Arithmetic (a/b*c), comments (/* */) and regular
@@ -189,26 +191,23 @@ const NETWORK = [
   /\b(?:pip3?|uv|conda|npm|pnpm|yarn|winget|choco|scoop|apt|apt-get|brew|cargo|go|gem)\s+(?:install|add|get)\b|\bnpx\s/g,
   /\bgit\s+(?:clone|fetch|pull|ls-remote|submodule)\b/g,
   /urllib\.request|urlopen|\brequests\.(?:get|post|request)|\bhttpx\.|aiohttp|fetch\(\s*['"`]https?:|\bsocket\.|WebClient|HttpClient/g,
+  /^web search\b.*/gm, // an action as log.mjs names it
 ];
-const NETWORK_TOOLS = /web|fetch|search_web|browser|navigate|http/i;
+const NETWORK_TOOLS = /web|fetch|browser|navigate|http/i;
 const AGENTS = [
   /\b(?:claude|codex|gemini|agy|antigravity|ollama|aider|llm)\s+(?:-p|--print|exec|run|chat|-m)\b/g,
   /\b(?:import|from)\s+(?:anthropic|openai|google\.generativeai|google\.genai|ollama)\b/g,
+  /^sub-agent\b.*/gm, // an action as log.mjs names it
 ];
-const AGENT_TOOLS = /^(?:Agent|Task)$|delegate|spawn|subagent/i;
+const AGENT_TOOLS = /^(?:Agent|Task|SendMessage)$|delegate|spawn|subagent/i;
+// A tool that brings in what is outside the harness's own tools: an MCP server's tool, or a skill of the machine.
+const OUTSIDE_TOOLS = /^mcp|^Skill$/i;
 
-/** Every string a call's input holds, as one text. The body of an SVG is drawing, not commands, and is left out; so is the call's label. */
-function inputText(input) {
-  const texts = [];
-  const walk = (value) => {
-    if (typeof value === 'string') {
-      if (!/^\s*(?:<\?xml|<svg)/.test(value)) texts.push(value);
-    } else if (Array.isArray(value)) value.forEach(walk);
-    else if (value && typeof value === 'object') Object.entries(value).forEach(([key, inner]) => (value === input && LABELS.has(key) ? null : walk(inner)));
-  };
-  walk(input);
-  return texts.join('\n');
-}
+/** A whole field of a call's input that is a drawing: its body is drawing, not commands. */
+const isSvg = (text) => /^\s*(?:<\?xml|<svg)/.test(text);
+
+/** Every string a call's input holds, as one text, without the drawings and without the call's label. */
+const inputText = (input) => inputStrings(input, { labels: false }).filter((text) => !isSvg(text)).join('\n');
 
 function marksOf(call, cwd) {
   const marks = [];
@@ -222,7 +221,8 @@ function marksOf(call, cwd) {
   if (LISTING_TOOLS.test(call.tool)) add('listing', `the ${call.tool} tool`);
   if (NETWORK_TOOLS.test(call.tool)) add('network', `the ${call.tool} tool`);
   if (AGENT_TOOLS.test(call.tool)) add('agent', `the ${call.tool} tool`);
-  if (/^mcp/i.test(call.tool)) add('tool', call.tool);
+  if (OUTSIDE_TOOLS.test(call.tool)) add('tool', call.tool);
+  for (const action of call.ran) if (/^mcp tool /.test(action)) add('tool', action.slice(0, 120)); // an action as log.mjs names it
   for (const [kind, patterns] of [['listing', LISTINGS], ['network', NETWORK], ['agent', AGENTS]]) {
     for (const pattern of patterns) {
       pattern.lastIndex = 0;
@@ -242,7 +242,8 @@ function nextCwd(call, cwd) {
   const named = call.input && typeof call.input === 'object' ? call.input.Cwd ?? call.input.cwd ?? call.input.workdir : null;
   if (typeof named === 'string' && named) return absolute(named, cwd) ?? cwd;
   const text = [inputText(call.input), ...call.ran].join('\n');
-  const moves = [...text.matchAll(/(?:^|[\s;&|(])(?:cd|pushd|Set-Location|sl)\s+(?:-(?:Literal)?Path\s+)?(?:"([^"]+)"|'([^']+)'|([^\s;&|)]+))/gm)];
+  // A change of directory, and not a variable of the same name in a script: `cd = ...`.
+  const moves = [...text.matchAll(/(?:^|[\s;&|(])(?:cd|pushd|Set-Location|sl)\s+(?![=.(:,\]])(?:-(?:Literal)?Path\s+)?(?:"([^"]+)"|'([^']+)'|([^\s;&|)]+))/gm)];
   const target = moves.at(-1)?.slice(1).find(Boolean);
   return target ? absolute(target, cwd) ?? cwd : cwd;
 }
@@ -267,10 +268,12 @@ const unsure = []; // actions the log does not tie to one call: the calls that w
 const replies = new Map(); // the name of a reply of the model → the calls it made
 let lastCall = null;
 for (const event of session.events) {
-  if (event.kind === 'prompt') continue;
   const list = event.turn > 1 ? record.followUp : record.test;
-  if (event.kind === 'call') {
-    lastCall = { kind: 'call', n: event.number, at: seconds(event.at), tool: event.tool, input: event.input, ran: [], ...(event.waitsFor ? { waitedFor: event.waitsFor } : {}), result: null, resultLength: 0, pictures: [], marks: [] };
+  if (event.kind === 'prompt') {
+    // The task and the follow-up question have their own places in the record. A later message is kept where it came.
+    if (event.turn > 2) list.push({ kind: 'prompt', at: seconds(event.at), text: String(event.text ?? '') });
+  } else if (event.kind === 'call') {
+    lastCall = { kind: 'call', n: event.number, at: seconds(event.at), tool: event.tool, input: event.input, ran: [], ...(event.waitedFor ? { waitedFor: event.waitedFor } : {}), result: null, resultLength: 0, pictures: [], marks: [] };
     calls.set(event.number, lastCall);
     list.push(lastCall);
     if (event.request !== undefined) (replies.get(event.request) ?? replies.set(event.request, []).get(event.request)).push(lastCall);
@@ -337,7 +340,8 @@ for (const call of [...calls.values()].sort((a, b) => a.n - b.n)) {
 const testCalls = record.test.filter((event) => event.kind === 'call');
 const followUpCalls = record.followUp.filter((event) => event.kind === 'call');
 const pictures = testCalls.flatMap((call) => call.pictures);
-const explanation = record.followUp.filter((event) => event.kind === 'reply').at(-1)?.text.trim() ?? null;
+// The contestant's answer to the follow-up question: the last thing it said in the second turn.
+const explanation = session.events.filter((event) => event.turn === 2 && event.kind === 'reply').at(-1)?.text.trim() || null;
 // How often the harness replaced the earlier conversation with a summary during the test.
 const compactions = record.test.filter((event) => event.compaction).length;
 const times = (n) => (n === 1 ? 'once' : `${n} times`);
@@ -346,6 +350,7 @@ const problems = [
   !existsSync(svgFile) && `${path.basename(svgFile)} does not exist`,
   later && `another session was asked for this drawing, and its log was written after the log of the session that run.json's thread ran: ${later}. Check that run.json names the thread of the latest attempt`,
   followUpCalls.length > 0 && `the contestant made ${followUpCalls.length} tool call${followUpCalls.length === 1 ? '' : 's'} after the first turn: ${followUpCalls.map((call) => call.n).join(', ')}`,
+  prompts.length > 2 && `the contestant was sent ${prompts.length - 2} more message${prompts.length === 3 ? '' : 's'} after the follow-up question; the record shows each as [prompt]`,
   record.test.some((event) => event.kind === 'unknown') && 'the log holds entries this script does not recognise; they are in the record as [unknown]',
   session.events.some((event) => event.memory) && 'the harness gave the contestant its memory of earlier sessions, in the session\'s instructions. That memory can hold what earlier contestants did',
   session.harness === 'Claude Code' && memoryFiles.length > 0 && `Claude Code's memory folder for this project holds ${memoryFiles.length} file${memoryFiles.length === 1 ? '' : 's'} (${memoryFiles.slice(0, 5).join(', ')}), and Claude Code offers them to every session started here`,
@@ -355,6 +360,8 @@ const problems = [
 const data = {
   contestant,
   test,
+  // The project folder the test ran in. The report takes it out of every text, wherever the report is built.
+  root,
   harness: session.harness,
   sessionId: session.sessionId,
   model: models[0],
@@ -362,14 +369,6 @@ const data = {
   start: session.start,
   end: session.end,
   durationSec,
-  counts: {
-    calls: testCalls.length,
-    marked: testCalls.filter((call) => call.marks.length).length,
-    pictures: pictures.length,
-    compactions,
-    looksAtReference: pictures.filter((picture) => picture.shows === 'the reference').length,
-    looksAtOwnWork: pictures.filter((picture) => picture.shows === 'its own work').length,
-  },
   problems,
   prompt: prompts[0]?.text ?? null,
   events: record.test,
@@ -379,7 +378,6 @@ const data = {
 // --- the record as text ---
 
 const clock = (at) => (at === null ? '?' : `${Math.floor(at / 60)}:${String(at % 60).padStart(2, '0')}`);
-const indent = (text) => String(text).replace(/\r/g, '').split('\n').map((line) => `  ${line}`).join('\n');
 const cut = (text, head, tail) => (text.length <= head + tail + 200 ? text : `${text.slice(0, head)}\n… [${text.length - head - tail} characters left out] …${tail ? `\n${text.slice(-tail)}` : ''}`);
 
 // A contestant that writes a script again writes most of its lines again. Where a long input holds a run
@@ -423,7 +421,7 @@ function showInput(input, n) {
     .map(([key, value]) => {
       // The body of a drawing is not what the audit judges: the text keeps its start, the JSON all of it.
       const whole = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
-      const text = /^\s*(?:<\?xml|<svg)/.test(whole) ? cut(whole, 400, 0).replace('characters left out', 'characters of SVG left out') : fold(whole, n);
+      const text = isSvg(whole) ? cut(whole, 400, 0).replace('characters left out', 'characters of SVG left out') : fold(whole, n);
       return /\n/.test(text) || text.length > 110 ? `${key}:\n${indent(text)}` : `${key}: ${text}`;
     })
     .join('\n');
@@ -431,13 +429,11 @@ function showInput(input, n) {
 
 function showEvent(event, inTest) {
   if (event.kind !== 'call') return `[${event.kind}] ${cut(event.text.trim(), 1500, 500)}\n`;
-  const lines = [`──── call ${event.n} · ${clock(event.at)} · ${event.tool}${event.ran.length > 1 ? ` · ran ${event.ran.length} actions` : ''}${inTest && needsLine(event) ? ' · no label' : ''} ────`, showInput(event.input, event.n)];
-  for (const ran of event.ran) lines.push(`ran: ${fold(ran, event.n)}`);
-  if (event.waitedFor) lines.push(waitLine(event.waitedFor));
-  if (event.result === null) lines.push('result: none logged');
-  else lines.push(`result (${event.resultLength} characters):\n${indent(cut(event.result.trim(), 2000, 1000))}`);
-  for (const picture of event.pictures) lines.push(pictureLine(picture));
-  for (const mark of event.marks) lines.push(`!! ${mark.kind}: ${mark.text}`);
+  const lines = [
+    `──── call ${event.n} · ${clock(event.at)} · ${event.tool}${event.ran.length > 1 ? ` · ran ${event.ran.length} actions` : ''}${inTest && needsLine(event) ? ' · no label' : ''} ────`,
+    showInput(event.input, event.n),
+    ...linesUnder(event, (ran) => `ran: ${fold(ran, event.n)}`, () => `result (${event.resultLength} characters):\n${indent(cut(event.result.trim(), 2000, 1000))}`),
+  ];
   return `${lines.join('\n')}\n`;
 }
 
@@ -468,32 +464,35 @@ const text = [
   ...record.followUp.map((event) => showEvent(event, false)),
 ].join('\n');
 
-mkdirSync(auditDir, { recursive: true });
 writeFileSync(path.join(auditDir, `${test}.calls.json`), `${JSON.stringify(data, null, 1)}\n`);
 writeFileSync(path.join(auditDir, `${test}.calls.txt`), text);
 if (log && path.resolve(log) !== keptLog) copyFileSync(log, keptLog);
 
 // --- the measured facts ---
 
-const usage = log ? readUsage(log) : null;
-run.tests ??= {};
-// The measured facts are rewritten on every run of this script; the fields others write are kept.
-run.tests[test] = {
-  ...run.tests[test],
-  date: session.start ? localDate(session.start) : undefined,
-  sessionId: session.sessionId,
-  durationSec,
-  toolCalls: testCalls.length,
-  compactions,
-  ...(explanation ? { explanation } : {}),
-  ...(usage ? { tokens: usage.tokens, costUsd: usage.costUsd } : {}),
-};
-writeFileSync(runFile, `${JSON.stringify(run, null, 2)}\n`);
+const usage = log ? readUsage(log, session.harness) : null;
+// Every run of this script writes the measured facts again, and each is what this run measured: a fact
+// it could not measure goes. What the orchestrator and the audit wrote is kept for the same session.
+// For another session, such as a new attempt, only the orchestrator's fields stay.
+updateTest(runFile, test, (held) => {
+  const sameSession = held.sessionId === undefined || held.sessionId === session.sessionId;
+  const kept = sameSession ? held : { threadId: held.threadId, attempt: held.attempt, unaudited: held.unaudited };
+  return {
+    ...kept,
+    date: session.start ? localDate(session.start) : undefined,
+    sessionId: session.sessionId,
+    durationSec,
+    toolCalls: testCalls.length,
+    compactions,
+    explanation: explanation ?? undefined,
+    tokens: usage?.tokens,
+    costUsd: usage?.costUsd,
+  };
+});
 
-const relative = (file) => path.relative(process.cwd(), file).replace(/\\/g, '/');
 console.log(`session   ${session.harness} ${session.sessionId ?? ''}, ${models[0]} at ${efforts[0]}`);
 console.log(`test      ${durationSec} s, ${testCalls.length} calls, ${pictures.length} pictures, ${marked.length} marked${marked.length ? `: ${marked.map((call) => call.n).join(', ')}` : ''}${compactions ? `, context compacted ${times(compactions)}` : ''}`);
 console.log(`usage     ${usage ? `${usage.tokens.output} output tokens, ${usage.costUsd == null ? 'cost unknown' : `$${usage.costUsd}`}` : 'not found in the log'}`);
 for (const problem of problems) console.log(`PROBLEM   ${problem}`);
-console.log(`wrote     ${relative(path.join(auditDir, `${test}.calls.txt`))}, ${test}.calls.json, ${picturesName}/ and the measured facts in ${relative(runFile)}`);
+console.log(`wrote     ${shownPath(path.join(auditDir, `${test}.calls.txt`))}, ${test}.calls.json, ${picturesName}/ and the measured facts in ${shownPath(runFile)}`);
 if (!explanation) console.log('The follow-up is not answered yet: run this again once it is, to record the explanation.');

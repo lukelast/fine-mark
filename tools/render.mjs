@@ -21,7 +21,11 @@ function fail(message) {
 
 function findBrowser() {
   const env = process.env;
-  const candidates = [env.FINEMARK_BROWSER];
+  if (env.FINEMARK_BROWSER) {
+    if (!existsSync(env.FINEMARK_BROWSER)) fail(`FINEMARK_BROWSER names no file: ${env.FINEMARK_BROWSER}`);
+    return env.FINEMARK_BROWSER;
+  }
+  const candidates = [];
   if (process.platform === 'win32') {
     for (const root of [env.ProgramFiles, env['ProgramFiles(x86)'], env.LOCALAPPDATA]) {
       if (!root) continue;
@@ -38,7 +42,7 @@ function findBrowser() {
       if (found.status === 0) candidates.push(found.stdout.trim());
     }
   }
-  return candidates.find((candidate) => candidate && existsSync(candidate));
+  return candidates.find((candidate) => existsSync(candidate));
 }
 
 /** Natural size of the input, in its own units. */
@@ -91,6 +95,7 @@ const browser = findBrowser();
 if (!browser) fail('no Chrome/Edge/Chromium found; set FINEMARK_BROWSER to a browser executable');
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'fine-mark-render-'));
+let problem = null;
 try {
   const page = path.join(scratch, 'page.html');
   writeFileSync(
@@ -101,7 +106,7 @@ try {
   img { position: absolute; left: ${-cropX * scale}px; top: ${-cropY * scale}px;
         width: ${natural.width * scale}px; height: ${natural.height * scale}px; }
 </style>
-<img src="${pathToFileURL(input).href}?t=${Date.now()}">`,
+<img src="${pathToFileURL(input).href}">`,
   );
   mkdirSync(path.dirname(output), { recursive: true });
   rmSync(output, { force: true });
@@ -113,7 +118,6 @@ try {
       '--hide-scrollbars',
       '--no-first-run',
       '--no-default-browser-check',
-      '--allow-file-access-from-files',
       '--force-device-scale-factor=1',
       `--user-data-dir=${path.join(scratch, 'profile')}`,
       `--window-size=${outWidth},${outHeight}`,
@@ -123,9 +127,8 @@ try {
     { encoding: 'utf8', timeout: 90_000 },
   );
   if (!existsSync(output) || statSync(output).size === 0) {
-    fail(`browser produced no screenshot (exit ${run.status})\n${run.stderr ?? ''}`);
+    problem = `browser produced no screenshot (${run.error?.message ?? `exit ${run.status}`})\n${run.stderr ?? ''}`;
   }
-  console.log(`rendered ${path.relative(process.cwd(), output)} (${outWidth}x${outHeight})`);
 } finally {
   try {
     rmSync(scratch, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
@@ -133,3 +136,6 @@ try {
     // The browser can hold its profile directory for a moment after exiting; the OS temp cleaner takes it.
   }
 }
+// After the clean-up: fail() ends the process, and a `finally` does not run then.
+if (problem) fail(problem);
+console.log(`rendered ${path.relative(process.cwd(), output)} (${outWidth}x${outHeight})`);

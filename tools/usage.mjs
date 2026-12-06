@@ -8,8 +8,9 @@
 // Antigravity logs neither cache writes nor reasoning apart: those two are null for its sessions.
 // costUsd is the API list price of those tokens, not what a subscription was charged. Claude Code
 // logs it; for Codex and Antigravity it is tokens times the rates in T3 Code's rate table
-// (FINEMARK_RATES overrides the path). It is null when the model is not in that table, and when the
-// model charges extra for cache writes that the log does not count.
+// (FINEMARK_RATES overrides the path). It is null when the model is not in that table, when the
+// model charges extra for cache writes that the log does not count, and when one request was large
+// enough for the model's higher rate: the session's totals do not say how much of them that rate covers.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -37,12 +38,7 @@ function claudeUsage(file) {
       tokens.output += usage.outputTokens ?? 0;
       tokens.reasoning += usage.thinkingTokens ?? 0;
     }
-    return {
-      harness: 'Claude Code',
-      models: Object.keys(costState.modelUsage ?? {}),
-      tokens,
-      costUsd: costState.hasUnknownModelCost ? null : costState.totalCostUSD,
-    };
+    return { tokens, costUsd: costState.hasUnknownModelCost ? null : costState.totalCostUSD };
   }
   if (messages.size === 0) return null;
   // No closing cost record (the session was cut short): add up the responses, and leave the cost unknown.
@@ -53,19 +49,24 @@ function claudeUsage(file) {
     tokens.output += usage.output_tokens ?? 0;
     tokens.reasoning += usage.output_tokens_details?.thinking_tokens ?? 0;
   }
-  return { harness: 'Claude Code', models: [...new Set([...messages.values()].map((message) => message.model))], tokens, costUsd: null };
+  return { tokens, costUsd: null };
 }
 
-// --- Codex ---
+// --- the rate table ---
 
-function priceFromRates(model, tokens) {
+/** The list price of a session's tokens, or null. `largestPrompt` is the prompt size of its largest request. */
+function priceFromRates(model, tokens, largestPrompt) {
   const file = process.env.FINEMARK_RATES ?? path.join(homedir(), '.t3', 'userdata', 'usage-model-rates.json');
   if (!model || !existsSync(file)) return null;
   const rates = JSON.parse(readFileSync(file, 'utf8')).document ?? {};
-  const rate = rates[model] ?? rates[`openai/${model}`] ?? rates[`gemini/${model}`];
+  let rate = rates[model] ?? rates[`openai/${model}`] ?? rates[`gemini/${model}`];
+  if (rate?.alias_of) rate = rates[rate.alias_of]; // a second name for a model
   if (!rate?.input_cost_per_token || !rate?.output_cost_per_token) return null;
   // A log that leaves cache writes uncounted cannot price a model that charges extra for them.
   if (tokens.cacheWrite == null && rate.cache_creation_input_token_cost) return null;
+  // A model can charge a higher rate for a request above a prompt size, such as ..._above_272k_tokens.
+  const tiers = Object.keys(rate).map((key) => /_above_(\d+)k_tokens$/.exec(key)?.[1]).filter(Boolean);
+  if (tiers.some((thousands) => largestPrompt > thousands * 1000)) return null;
   const input = rate.input_cost_per_token;
   return (
     tokens.input * input +
@@ -75,9 +76,12 @@ function priceFromRates(model, tokens) {
   );
 }
 
+// --- Codex ---
+
 function codexUsage(file) {
   let total = null;
   let model = null;
+  let largestPrompt = 0;
   let turn = 0;
   for (const entry of jsonLines(readFileSync(file, 'utf8'))) {
     const payload = entry.payload ?? {};
@@ -85,6 +89,7 @@ function codexUsage(file) {
     if (entry.type === 'turn_context' && payload.model) model = payload.model;
     if (entry.type === 'event_msg' && payload.type === 'token_count' && payload.info?.total_token_usage) {
       total = payload.info.total_token_usage; // cumulative, so the last one is the turn's total
+      largestPrompt = Math.max(largestPrompt, payload.info.last_token_usage?.input_tokens ?? 0);
     }
   }
   if (!total) return null;
@@ -98,7 +103,7 @@ function codexUsage(file) {
     output: total.output_tokens ?? 0,
     reasoning: total.reasoning_output_tokens ?? 0,
   };
-  return { harness: 'Codex', models: [model].filter(Boolean), tokens, costUsd: priceFromRates(model, tokens) };
+  return { tokens, costUsd: priceFromRates(model, tokens, largestPrompt) };
 }
 
 // --- Antigravity ---
@@ -111,21 +116,24 @@ function antigravityUsage(file) {
   // is priced as the session's.
   const tokens = { input: 0, cacheRead: 0, cacheWrite: null, output: 0, reasoning: null };
   const models = new Set();
+  let largestPrompt = 0;
   let turn = 0;
   for (const entry of jsonLines(readFileSync(file, 'utf8'))) {
     if (entry.type === 'USER_INPUT' && ++turn > 1) break;
-    if (entry.type === 'PLANNER_RESPONSE') models.add(splitAntigravityModel(entry.model).model);
+    if (entry.type === 'PLANNER_RESPONSE' && entry.model) models.add(splitAntigravityModel(entry.model).model);
     tokens.input += entry.input_tokens ?? 0;
     tokens.cacheRead += entry.cache_read_tokens ?? 0;
     tokens.output += entry.output_tokens ?? 0;
+    largestPrompt = Math.max(largestPrompt, (entry.input_tokens ?? 0) + (entry.cache_read_tokens ?? 0));
   }
   if (models.size === 0) return null;
-  return { harness: 'Antigravity', models: [...models], tokens, costUsd: models.size === 1 ? priceFromRates([...models][0], tokens) : null };
+  return { tokens, costUsd: models.size === 1 ? priceFromRates([...models][0], tokens, largestPrompt) : null };
 }
 
-/** { harness, models, tokens, costUsd } for the first turn of the session in `log`, or null when the log counts no tokens. */
-export function readUsage(log) {
-  const usage = claudeUsage(log) ?? codexUsage(log) ?? antigravityUsage(log);
-  if (!usage) return null;
-  return { ...usage, costUsd: usage.costUsd == null ? null : Math.round(usage.costUsd * 10_000) / 10_000 };
+const READERS = { 'Claude Code': claudeUsage, Codex: codexUsage, Antigravity: antigravityUsage };
+
+/** { tokens, costUsd } for the first turn of the session in `log`, which `harness` wrote, or null when the log counts no tokens. */
+export function readUsage(log, harness) {
+  const usage = READERS[harness]?.(log) ?? null;
+  return usage && { ...usage, costUsd: usage.costUsd == null ? null : Math.round(usage.costUsd * 10_000) / 10_000 };
 }

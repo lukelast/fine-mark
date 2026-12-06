@@ -11,20 +11,29 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fail, root } from './project.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const git = (cwd, ...args) =>
   execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
 
-const remote = git(root, 'remote', 'get-url', 'origin');
+/** What git answers, or the end of the script with `message` when git refuses. */
+function ask(message, ...args) {
+  try {
+    return git(root, ...args);
+  } catch {
+    return fail(message);
+  }
+}
+
+const remote = ask('This project has no remote named origin to publish to.', 'remote', 'get-url', 'origin');
 // The commit is made in the name of whoever commits to the project.
-const identity = ['user.name', 'user.email'].flatMap((key) => ['-c', `${key}=${git(root, 'config', key)}`]);
+const identity = ['user.name', 'user.email'].flatMap((key) => ['-c', `${key}=${ask(`git has no ${key} to make the commit with. Set it with: git config ${key} <value>`, 'config', key)}`]);
 const site = mkdtempSync(path.join(os.tmpdir(), 'fine-mark-site-'));
 try {
   execFileSync(process.execPath, [path.join(root, 'tools', 'build-report.mjs'), '--site', site], { stdio: 'inherit' });
   git(site, 'init', '--quiet', '--initial-branch=gh-pages');
-  git(site, 'add', '--all');
+  // No line-ending conversion: the published drawing is byte for byte the file whose size the report states.
+  git(site, '-c', 'core.autocrlf=false', 'add', '--all');
   git(site, ...identity, 'commit', '--quiet', '--message', 'Publish report');
   git(site, 'push', '--force', remote, 'gh-pages');
 } finally {
@@ -32,4 +41,6 @@ try {
 }
 
 const github = remote.match(/github\.com[:/]([^/]+)\/(.+?)(?:\.git)?$/);
-console.log(github ? `published: https://${github[1]}.github.io/${github[2]}/` : `published to gh-pages of ${remote}`);
+// A repository named <owner>.github.io is served from the address itself, and any other from a folder of its name.
+const folder = github && github[2].toLowerCase() === `${github[1]}.github.io`.toLowerCase() ? '' : `${github?.[2]}/`;
+console.log(github ? `published: https://${github[1]}.github.io/${folder}` : `published to gh-pages of ${remote}`);

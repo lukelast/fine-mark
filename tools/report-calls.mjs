@@ -6,65 +6,28 @@
 // in this order: the auditor's line, the contestant's own label (shown in quotes), or a line made by script.
 //
 // The report is public and the call record is not, so what leaves the record is limited:
-//   - Paths of this machine are removed from every text: the project folder, the home folder, the user's name.
-//   - A text that may hold a secret is left out, and the build says which.
+//   - Every text passes through public-text.mjs: the paths of the machine are taken out, and a text that
+//     may hold a secret is left out, and the build says which.
 //   - Code and results are cut to their first lines.
 // The pictures a call returned are shown small, from audit/<test>.thumbs/<name>.webp. A thumbnail is made
 // when its picture is newer than it. That needs Python with Pillow; without it the pictures are left out.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
-import { homedir, userInfo } from 'node:os';
 import path from 'node:path';
-import { errorOf, kindsOf, labelOf, names, plainLine, programsOf } from './calls.mjs';
+import { commandOf, contentOf, errorOf, fileOf, kindsOf, labelOf, names, numbersOf, plainLine, programsOf } from './calls.mjs';
+import { escapeHtml, urlPath } from './html.mjs';
+import { referenceFile, root } from './project.mjs';
+import { mayHoldSecret, scrubber } from './public-text.mjs';
 
-const escapeHtml = (value) =>
-  String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const clock = (seconds) => (Number.isFinite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}` : '');
+function clock(seconds) {
+  if (!Number.isFinite(seconds)) return '';
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+}
 const times = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-// --- what may leave the record ---
-
-const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** The ways a call writes one folder: with backslashes, with doubled backslashes (inside JSON or code), with slashes, and as Git Bash names it. */
-function forms(dir) {
-  const win = dir.replace(/\//g, '\\');
-  const slashes = win.replace(/\\/g, '/');
-  return [win.replace(/\\/g, '\\\\'), win, slashes, slashes.replace(/^([A-Za-z]):/, (_, drive) => `/${drive.toLowerCase()}`)];
-}
-const USER = userInfo().username;
-// The home folder of any user, on this machine or on the one the test ran on.
-const ANY_HOME = /(?:[A-Za-z]:(?:\\\\|[\\/])Users(?:\\\\|[\\/])|\/(?:home|Users)\/)[^\\/\s"'`<>|:*?]+/g;
-
-/** Returns a function that takes the paths of this machine out of a text. A path in the project becomes relative; a home folder becomes ~. */
-function scrubber(root) {
-  const roots = forms(root).map((form) => new RegExp(`(?:file:/+)?${escapeRegExp(form)}(\\\\\\\\|[\\\\/])?`, 'gi'));
-  const homes = forms(homedir()).map((form) => new RegExp(escapeRegExp(form), 'gi'));
-  // A short name would also match inside ordinary words.
-  const user = USER.length >= 4 ? new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(USER)}(?![A-Za-z0-9])`, 'gi') : null;
-  return (text) => {
-    let out = String(text ?? '');
-    // The project folder itself becomes ".", and a path under it loses the folder.
-    for (const form of roots) out = out.replace(form, (match, separator) => (separator ? '' : '.'));
-    for (const form of homes) out = out.replace(form, '~');
-    out = out.replace(ANY_HOME, '~');
-    return user ? out.replace(user, 'user') : out;
-  };
-}
-
-// What a key, a token or a password looks like. A text that matches is left out of the report whole.
-const SECRET = new RegExp([
-  '-----BEGIN [A-Z ]*PRIVATE KEY-----',
-  '\\b(?:sk|pk|rk)-[A-Za-z0-9_-]{20,}',
-  '\\bgh[pousr]_[A-Za-z0-9]{30,}',
-  '\\bgithub_pat_\\w{30,}',
-  '\\bAKIA[0-9A-Z]{16}\\b',
-  '\\bAIza[0-9A-Za-z_-]{35}',
-  '\\bxox[abprs]-[A-Za-z0-9-]{10,}',
-  '\\beyJ[A-Za-z0-9_-]{15,}\\.[A-Za-z0-9_-]{15,}\\.[A-Za-z0-9_-]{10,}',
-  '(?:api[_-]?key|secret|token|passw(?:or)?d|authorization)["\']?\\s*[:=]\\s*["\']?(?:Bearer\\s+)?[A-Za-z0-9_\\-./+]{20,}',
-].join('|'), 'i');
-
+const LEFT_OUT = 'Left out of the report: this text may hold a secret.';
 const LINE_KEPT = 240; // characters of one line
 const CODE_HEAD = 8; // lines of code shown at once
 const CODE_REST = 1500; // characters of code behind "more lines"
@@ -94,9 +57,9 @@ function partsOf(call) {
   if (typeof input === 'string') {
     if (!ran.length) parts.push({ title: 'its program', text: input });
   } else if (input && typeof input === 'object') {
-    const file = input.file_path ?? input.Path ?? input.path ?? input.AbsolutePath;
-    const command = input.command ?? input.CommandLine ?? input.cmd;
-    const content = input.content ?? input.Content;
+    const file = fileOf(call);
+    const command = commandOf(call);
+    const content = contentOf(call);
     if (typeof file === 'string') parts.push({ title: 'file', text: `${file}${input.StartLine ? `, lines ${input.StartLine} to ${input.EndLine}` : ''}`, plain: true });
     if (typeof command === 'string') parts.push({ title: 'command', text: command });
     if (typeof content === 'string') parts.push({ title: 'what it wrote', text: content });
@@ -112,16 +75,6 @@ function partsOf(call) {
 
 // --- the auditor's steps ---
 
-/** "7", "2–6" or "7, 9" as call numbers. */
-function numbersOf(calls) {
-  const numbers = [];
-  for (const part of String(calls).split(',')) {
-    const match = /^\s*(\d+)(?:\s*[-–]\s*(\d+))?\s*$/.exec(part);
-    if (match) for (let n = Number(match[1]); n <= Number(match[2] ?? match[1]); n++) numbers.push(n);
-  }
-  return numbers;
-}
-
 /**
  * The steps as rows in time order. A step whose calls are not one unbroken run gets a row for each run:
  * `part` of `parts`. The auditor's line is of the whole step, so each of its rows says which part it is.
@@ -130,7 +83,7 @@ function rowsOf(steps) {
   const rows = [];
   for (const step of steps) {
     const runs = [];
-    for (const n of numbersOf(step.calls).sort((a, b) => a - b)) {
+    for (const n of (numbersOf(step.calls) ?? []).sort((a, b) => a - b)) {
       if (runs.length && n === runs.at(-1).at(-1) + 1) runs.at(-1).push(n);
       else runs.push([n]);
     }
@@ -142,17 +95,25 @@ function rowsOf(steps) {
 // --- small pictures ---
 
 const THUMB_WIDTH = 480;
+const NO_PILLOW = 3; // the exit code of THUMB_PY when Pillow is not installed
 const THUMB_PY = [
   'import json, sys',
-  'from PIL import Image',
+  'try:',
+  '    from PIL import Image',
+  'except ImportError:',
+  `    sys.exit(${NO_PILLOW})`,
   'for source, target in json.load(sys.stdin):',
-  "    picture = Image.open(source).convert('RGBA')",
-  "    page = Image.new('RGB', picture.size, (255, 255, 255))",
-  '    page.paste(picture, mask=picture.split()[3])',
-  `    width = min(${THUMB_WIDTH}, page.width)`,
-  "    page.resize((width, max(1, round(page.height * width / page.width))), Image.LANCZOS).save(target, 'WEBP', quality=55, method=6)",
+  '    try:',
+  "        picture = Image.open(source).convert('RGBA')",
+  "        page = Image.new('RGB', picture.size, (255, 255, 255))",
+  '        page.paste(picture, mask=picture.split()[3])',
+  `        width = min(${THUMB_WIDTH}, page.width)`,
+  "        page.resize((width, max(1, round(page.height * width / page.width))), Image.LANCZOS).save(target, 'WEBP', quality=55, method=6)",
+  '    except Exception as error:',
+  // One picture that cannot be read does not stop the others.
+  "        print(f'{source}: {error}')",
 ].join('\n');
-let canResize = true; // false once Python with Pillow has failed
+let canResize = true; // false once Python or Pillow was not found
 
 /** The small copy of each picture, by the picture's name without its extension. A picture with no small copy is left out. */
 function thumbsOf(auditDir, test, files) {
@@ -170,10 +131,15 @@ function thumbsOf(auditDir, test, files) {
   if (jobs.length && canResize) {
     mkdirSync(dir, { recursive: true });
     try {
-      execFileSync('python', ['-c', THUMB_PY], { input: JSON.stringify(jobs), stdio: ['pipe', 'pipe', 'pipe'] });
-    } catch {
-      canResize = false;
-      console.warn('! the pictures that calls returned are left out of the report: making their small copies needs Python with Pillow');
+      const failed = execFileSync('python', ['-c', THUMB_PY], { input: JSON.stringify(jobs), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+      for (const line of failed.split('\n').filter((each) => each.trim())) console.warn(`! a picture that a call returned is left out of the report: ${line.trim()}`);
+    } catch (error) {
+      if (error.code === 'ENOENT' || error.status === NO_PILLOW) {
+        canResize = false;
+        console.warn('! the pictures that calls returned are left out of the report: making their small copies needs Python with Pillow');
+      } else {
+        console.warn(`! ${test}: the small copies of the pictures that calls returned could not be made: ${String(error.stderr ?? error.message).trim().split('\n').at(-1)}`);
+      }
     }
   }
   for (const [name, target] of thumbs) if (!existsSync(target)) thumbs.delete(name);
@@ -203,7 +169,8 @@ const OPEN_UP_TO = 24; // calls in a test whose steps all start open
  */
 export const CALL_SYMBOLS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">${Object.entries(KINDS).map(([kind, { shapes }]) => `<symbol id="ki-${kind}" viewBox="0 0 16 16">${shapes}</symbol>`).join('')}</svg>`;
 
-const icon = (kind) => `<svg class="ki ${kind}" role="img" aria-label="${KINDS[kind].word}"><use href="#ki-${kind}"/></svg>`;
+/** The icon of a kind of call. `named: false` is for an icon that stands beside its own words. */
+const icon = (kind, { named = true } = {}) => `<svg class="ki ${kind}" ${named ? `role="img" aria-label="${KINDS[kind].word}"` : 'aria-hidden="true"'}><use href="#ki-${kind}"/></svg>`;
 
 function dot(kinds) {
   const colours = kinds.filter((kind) => COLOURED.includes(kind));
@@ -216,32 +183,40 @@ function dot(kinds) {
  * of the session that run.json names. `files` are the small pictures a website must carry, as { from, to }.
  * `href`, when given, is the folder the website keeps them in; without it the page carries them itself.
  */
-export function callsSection({ root, contestantDir, test, meta, href = null }) {
+export function callsSection({ contestantDir, test, meta, href = null }) {
   const auditDir = path.join(contestantDir, 'audit');
   const recordFile = path.join(auditDir, `${test}.calls.json`);
-  if (!existsSync(recordFile)) return null;
-  const record = JSON.parse(readFileSync(recordFile, 'utf8'));
   const where = `${path.basename(contestantDir)} / ${test}`;
+  if (!existsSync(recordFile)) return null;
+  let record;
+  try {
+    record = JSON.parse(readFileSync(recordFile, 'utf8'));
+  } catch (error) {
+    console.warn(`! ${where}: the call record is not valid JSON, so the report leaves the calls out (${error.message}). Run tools/record.mjs again.`);
+    return null;
+  }
   if (meta.sessionId && record.sessionId !== meta.sessionId) {
     console.warn(`! ${where}: the call record is of another session than run.json names, so the report leaves the calls out. Run tools/record.mjs again.`);
     return null;
   }
-  const calls = record.events.filter((event) => event.kind === 'call');
+  const calls = (record.events ?? []).filter((event) => event.kind === 'call');
   if (!calls.length) return null;
-  const scrub = scrubber(root);
+  // The record holds the paths of the project folder it was made in, which may be another than this one.
+  const scrub = scrubber(root, record.root);
   const leftOut = [];
-  /** A text of the record as it may show in the page, or null when it may hold a secret. */
-  const shown = (text, call) => {
+  /** A text of the record as it may show in the page, or null when it may hold a secret. `n` is the call it belongs to. */
+  const shown = (text, n) => {
     const out = scrub(text);
-    if (!SECRET.test(out)) return out;
-    if (!leftOut.includes(call.n)) leftOut.push(call.n);
+    if (!mayHoldSecret(out)) return out;
+    if (!leftOut.includes(n)) leftOut.push(n);
     return null;
   };
 
   const thumbs = thumbsOf(auditDir, test, calls.flatMap((call) => call.pictures ?? []).map((picture) => picture.file).filter(Boolean));
-  const picture = (name, cls, title = '') => (href
-    ? `<img class="${cls}" alt="" loading="lazy" src="${escapeHtml(`${href}/${name}.webp`)}"${title}>`
-    : `<img class="${cls}" alt="" data-pic="${escapeHtml(name)}"${title}>`);
+  /** One small picture. In a row it is decoration; the picture a call shows when open says what it is. */
+  const picture = (name, alt = '') => (href
+    ? `<img alt="${escapeHtml(alt)}" loading="lazy" src="${escapeHtml(urlPath(`${href}/${name}.webp`))}">`
+    : `<img alt="${escapeHtml(alt)}" data-pic="${escapeHtml(name)}">`);
   const picturesOf = (call) => (call.pictures ?? [])
     .filter((each) => each.file && thumbs.has(path.basename(each.file, path.extname(each.file))))
     .map((each) => ({ name: path.basename(each.file, path.extname(each.file)), shows: SHOWS[each.shows] ?? (kindsOf(call).includes('ran') ? 'A picture its program returned' : 'A picture') }));
@@ -249,8 +224,8 @@ export function callsSection({ root, contestantDir, test, meta, href = null }) {
   const lines = new Map((meta.lines ?? []).map((line) => [line.call, line.did]));
 
   function block(part, call) {
-    const text = shown(part.text, call);
-    if (text === null) return `<div class="code-title">${escapeHtml(part.title)}</div><p class="code-note">Left out of the report: this text may hold a secret.</p>`;
+    const text = shown(part.text, call.n);
+    if (text === null) return `<div class="code-title">${escapeHtml(part.title)}</div><p class="code-note">${LEFT_OUT}</p>`;
     if (part.plain) return `<div class="code-title">${escapeHtml(part.title)}</div><p class="code-file">${escapeHtml(text)}</p>`;
     const { head, rest, more, left } = cut(text, CODE_HEAD, CODE_REST);
     const note = left ? `<p class="code-note">The last ${times(left, 'line is', 'lines are')} not in the report.</p>` : '';
@@ -260,8 +235,8 @@ export function callsSection({ root, contestantDir, test, meta, href = null }) {
 
   function resultOf(call) {
     if (!String(call.result ?? '').trim()) return '';
-    const text = shown(call.result, call);
-    if (text === null) return '<div class="code-title">result</div><p class="code-note">Left out of the report: this text may hold a secret.</p>';
+    const text = shown(call.result, call.n);
+    if (text === null) return `<div class="code-title">result</div><p class="code-note">${LEFT_OUT}</p>`;
     const { head, more } = cut(text.trim(), RESULT_HEAD, 0);
     const length = call.resultLength ?? call.result.length;
     return `<div class="code-title">result</div><pre class="code out">${escapeHtml(head)}</pre>${more ? `<p class="code-note">${times(more, 'more line', 'more lines')}, ${times(length, 'character', 'characters')} in all.</p>` : ''}`;
@@ -269,20 +244,22 @@ export function callsSection({ root, contestantDir, test, meta, href = null }) {
 
   function callRow(call) {
     const kinds = kindsOf(call);
-    const made = plainLine(call);
+    // The line made by script names a file or a program, which may be a whole path.
+    const made = Object.fromEntries(Object.entries(plainLine(call)).map(([part, text]) => [part, shown(text, call.n) ?? 'a text left out of the report']));
     const madeText = `${made.verb}${made.object ? ` ${made.object}` : ''}${made.meta ? `, ${made.meta}` : ''}`;
-    const audited = lines.get(call.n);
-    const label = labelOf(call);
+    const audited = lines.has(call.n) ? shown(lines.get(call.n), call.n) ?? LEFT_OUT : null;
+    const label = labelOf(call) && (shown(labelOf(call), call.n) ?? LEFT_OUT);
     const line = audited
-      ? `<span>${escapeHtml(scrub(audited))}</span>`
+      ? `<span>${escapeHtml(audited)}</span>`
       : label
-        ? `<q>${escapeHtml(scrub(label))}</q>`
+        ? `<q>${escapeHtml(label)}</q>`
         : `<span>${escapeHtml(made.verb)}${made.object ? ` <code>${escapeHtml(made.object)}</code>` : ''}</span>${made.meta ? `<span class="call-meta">${escapeHtml(made.meta)}</span>` : ''}`;
     // A tag that repeats what the line says tells nothing new.
     const said = (audited ?? label ?? madeText).toLowerCase();
+    const reference = path.basename(referenceFile);
     const tags = [
       ...programsOf(call).filter((name) => !said.includes(name.toLowerCase())).map((name) => `<span class="tag">${escapeHtml(name)}</span>`),
-      names(call, 'original-cropped.png') && made.object !== 'original-cropped.png' && '<span class="tag file" title="The call names the reference">reference</span>',
+      names(call, reference) && made.object !== reference && '<span class="tag file" title="The call names the reference">reference</span>',
       names(call, `${test}.svg`) && made.object !== `${test}.svg` && '<span class="tag file" title="The call names the drawing">drawing</span>',
       call.together?.length && `<span class="tag with" title="The model made these calls in one reply">with ${call.together.map((n) => `#${n}`).join(', ')}</span>`,
       errorOf(call) && `<span class="tag error">${escapeHtml(errorOf(call))}</span>`,
@@ -292,10 +269,11 @@ export function callsSection({ root, contestantDir, test, meta, href = null }) {
       `<div class="code-title">${escapeHtml(call.tool)}${audited || label ? ` · ${escapeHtml(madeText)}` : ''}</div>`,
       ...partsOf(call).map((part) => block(part, call)),
       resultOf(call),
-      pictures.length ? `<div class="seen">${pictures.map((each) => picture(each.name, 'seen-pic', ` title="${escapeHtml(each.shows)}"`)).join('')}</div>` : '',
+      // A button, so that the keyboard can enlarge the picture too.
+      pictures.length ? `<div class="seen">${pictures.map((each) => `<button type="button" class="seen-pic" title="${escapeHtml(each.shows)}">${picture(each.name, each.shows)}</button>`).join('')}</div>` : '',
     ].join('');
     return `<details class="call${call.together?.length ? ' together' : ''}">
-      <summary><span class="call-kinds">${kinds.map(icon).join('')}</span><span class="call-n">#${call.n}</span><span class="call-at">${clock(call.at)}</span><span class="call-what">${line}${tags}</span><span class="thumbs">${pictures.slice(0, THUMBS_SHOWN).map((each) => picture(each.name, 'thumb')).join('')}</span></summary>
+      <summary><span class="call-kinds">${kinds.map(icon).join('')}</span><span class="call-n">#${call.n}</span><span class="call-at">${clock(call.at)}</span><span class="call-what">${line}${tags}</span><span class="thumbs">${pictures.slice(0, THUMBS_SHOWN).map((each) => picture(each.name)).join('')}</span></summary>
       <div class="call-more">${more}</div>
     </details>`;
   }
@@ -303,28 +281,36 @@ export function callsSection({ root, contestantDir, test, meta, href = null }) {
   const byNumber = new Map(calls.map((call) => [call.n, call]));
   const open = calls.length <= OPEN_UP_TO ? ' open' : '';
   const steps = Array.isArray(meta.calls) ? rowsOf(meta.calls).map((row) => ({ ...row, calls: row.numbers.map((n) => byNumber.get(n)).filter(Boolean) })).filter((row) => row.calls.length) : [];
-  // The harness replaced the conversation with its own summary at these times.
+  // The harness replaced the conversation with its own summary at these times. Each shows before the
+  // first row that starts after it, and after the last row when no row does.
   const compactions = record.events.filter((event) => event.kind === 'system' && event.compaction).map((event) => event.at ?? 0);
+  const compactedBefore = (at) => {
+    const notes = [];
+    while (compactions.length && compactions[0] <= at) notes.push(`<p class="event">Context compacted at ${clock(compactions.shift())}: the harness replaced the conversation so far with its own summary.</p>`);
+    return notes;
+  };
   const rows = [];
   for (const step of steps) {
-    while (compactions.length && compactions[0] <= (step.calls[0].at ?? 0)) rows.push(`<p class="event">Context compacted at ${clock(compactions.shift())}: the harness replaced the conversation so far with its own summary.</p>`);
+    rows.push(...compactedBefore(step.calls[0].at ?? 0));
     const numbers = step.numbers.length === 1 ? String(step.numbers[0]) : `${step.numbers[0]}–${step.numbers.at(-1)}`;
     const pictures = step.calls.flatMap(picturesOf);
     const extra = (n) => (n > 0 ? `<span class="more-n">+${n}</span>` : '');
     rows.push(`<details class="step${step.calls.length === 1 ? ' single' : ''}"${open}>
-      <summary><span class="step-n" title="Tool call${step.numbers.length === 1 ? '' : 's'} ${numbers}">${numbers}</span><span class="step-at">${clock(step.calls[0].at)}</span><span class="step-line">${escapeHtml(scrub(step.did))}${step.parts > 1 ? ` <span class="again" title="The contestant came back to this step: its calls are in ${step.parts} runs, and the line is of all of them">${step.part} of ${step.parts}</span>` : ''}</span><span class="kds" title="${times(step.calls.length, 'call', 'calls')}">${step.calls.slice(0, DOTS_SHOWN).map((call) => dot(kindsOf(call))).join('')}${extra(step.calls.length - DOTS_SHOWN)}</span><span class="thumbs">${pictures.slice(0, THUMBS_SHOWN).map((each) => picture(each.name, 'thumb')).join('')}${extra(pictures.length - THUMBS_SHOWN)}</span></summary>
+      <summary><span class="step-n" title="Tool call${step.numbers.length === 1 ? '' : 's'} ${numbers}">${numbers}</span><span class="step-at">${clock(step.calls[0].at)}</span><span class="step-line">${escapeHtml(shown(step.did, step.numbers[0]) ?? LEFT_OUT)}${step.parts > 1 ? ` <span class="again" title="The contestant came back to this step: its calls are in ${step.parts} runs, and the line is of all of them">${step.part} of ${step.parts}</span>` : ''}</span><span class="kds" title="${times(step.calls.length, 'call', 'calls')}">${step.calls.slice(0, DOTS_SHOWN).map((call) => dot(kindsOf(call))).join('')}${extra(step.calls.length - DOTS_SHOWN)}</span><span class="thumbs">${pictures.slice(0, THUMBS_SHOWN).map((each) => picture(each.name)).join('')}${extra(pictures.length - THUMBS_SHOWN)}</span></summary>
       <div class="step-calls">${step.calls.map(callRow).join('\n')}</div>
     </details>`);
   }
   // A test that is not audited has no steps: its calls show as they are.
-  const body = steps.length ? `<div class="steps">${rows.join('\n')}</div>` : `<div class="steps flat">${calls.map(callRow).join('\n')}</div>`;
+  if (!steps.length) for (const call of calls) rows.push(...compactedBefore(call.at ?? 0), callRow(call));
+  rows.push(...compactedBefore(Infinity));
+  const body = `<div class="steps${steps.length ? '' : ' flat'}">${rows.join('\n')}</div>`;
 
   const present = Object.keys(KINDS).filter((kind) => calls.some((call) => kindsOf(call).includes(kind)));
   const quoted = calls.some((call) => labelOf(call) && !lines.has(call.n));
-  const key = `<p class="did-key">${present.map((kind) => `<span>${icon(kind)}${KINDS[kind].word}</span>`).join('')}${quoted ? '<span><q>In quotes</q>: its own label for the call</span>' : ''}</p>`;
+  const key = `<p class="did-key">${present.map((kind) => `<span>${icon(kind, { named: false })}${KINDS[kind].word}</span>`).join('')}${quoted ? '<span><q>In quotes</q>: its own label for the call</span>' : ''}</p>`;
   const all = steps.length ? '<span class="did-all"><button type="button" data-steps="open">Open all</button><button type="button" data-steps="close">Close all</button></span>' : '';
   const hint = steps.length
-    ? 'A row is one step, in the auditor’s words, with a dot for each call. Under it, each call is one line. Open a call to see its code and its result.'
+    ? 'A row is one step, in the auditor’s words. Under it, each call is one line. Open a call to see its code and its result.'
     : 'Each tool call is one line. Open a call to see its code and its result.';
   // The page carries each small picture once, and the script puts it where the rows show it.
   const carried = href ? '' : `<script type="application/json" class="pics">${JSON.stringify(Object.fromEntries([...thumbs].map(([name, file]) => [name, `data:image/webp;base64,${readFileSync(file).toString('base64')}`]))).replace(/</g, '\\u003c')}</script>`;
@@ -358,7 +344,7 @@ export const CALLS_STYLE = `
   .kd.other { border-radius: 1px; }
   .more-n { font-size: 11px; color: var(--soft); }
   .thumbs, .kds { display: flex; align-items: center; gap: 3px; }
-  .thumb { display: block; width: auto; height: 22px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px var(--rule); }
+  .thumbs img { display: block; width: auto; height: 22px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px var(--rule); }
 
   .steps { border-bottom: 1px solid var(--rule); }
   .step, .steps.flat > .call { border-top: 1px solid var(--rule); }
@@ -386,10 +372,10 @@ export const CALLS_STYLE = `
   .call-what code, .code-file { font: 12px/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; }
   .call-meta { font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
   .tag { padding: 0 6px; border-radius: 3px; background: var(--paper); font-size: 11px; line-height: 17px; color: var(--soft); white-space: nowrap; }
-  .tag.file, .tag.with, .tag.error { background: none; box-shadow: inset 0 0 0 1px var(--rule); }
+  .tag.file, .tag.with { background: none; box-shadow: inset 0 0 0 1px var(--rule); }
   .tag.with { border-radius: 999px; }
-  .tag.error { box-shadow: inset 0 0 0 1px var(--flame); color: var(--ink); }
-  .call .thumb { height: 20px; }
+  .tag.error { background: none; box-shadow: inset 0 0 0 1px var(--flame); color: var(--ink); }
+  .call .thumbs img { height: 20px; }
 
   /* The code and the result of a call, for the reader who opens it. */
   .call-more { padding: 0 0 10px 92px; }
@@ -400,9 +386,11 @@ export const CALLS_STYLE = `
   .code-rest > summary { margin-top: 3px; font-size: 11.5px; color: var(--soft); cursor: pointer; }
   .code-note { margin-top: 2px; font-size: 11px; color: var(--soft); }
   .seen { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-  .seen-pic { width: auto; height: 130px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px var(--rule); cursor: zoom-in; }
-  .seen-pic.wide { width: 100%; height: auto; cursor: zoom-out; }
-  /* A narrow drawer keeps the words: the dots, the second picture and the time of each call give way. */
+  .seen-pic { padding: 0; border: 0; background: none; cursor: zoom-in; }
+  .seen-pic img { display: block; width: auto; height: 130px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px var(--rule); }
+  .seen-pic.wide { width: 100%; cursor: zoom-out; }
+  .seen-pic.wide img { width: 100%; height: auto; }
+  /* A narrow drawer keeps the words: the dots, every picture but the first and the time of each call give way. */
   @container (max-width: 560px) {
     .step > summary { grid-template-columns: 9px 7.5ch 4.5ch minmax(0, 1fr) auto; }
     .step > summary .kds, .thumbs > :nth-child(n + 2) { display: none; }

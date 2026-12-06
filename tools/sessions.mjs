@@ -1,17 +1,10 @@
-// Shared by the session tools: finds a harness session log by its session id or by what its opening message asks for.
+// Finds a harness's session log, by the session's id or by what its opening message names. It also holds
+// the few facts about the log formats that the finder shares with the readers, log.mjs and usage.mjs.
 
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const TESTS = ['from-memory', 'from-reference'];
-
-export function fail(message) {
-  console.error(message);
-  process.exit(1);
-}
+import { root } from './project.mjs';
 
 export function* jsonLines(text) {
   for (const line of text.split('\n')) {
@@ -58,11 +51,14 @@ function head(file) {
   }
 }
 
+/** Whether a log was written to in the last `days` days. */
+const recent = (file, days) => Date.now() - statSync(file).mtimeMs < days * 86_400_000;
+
 // Claude Code: ~/.claude/projects/<project-slug>/<session>.jsonl
 const claudeProjectDir = path.join(homedir(), '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'));
-function claudeLogs() {
+function claudeLogs(days) {
   const dir = claudeProjectDir;
-  return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.jsonl')).map((name) => path.join(dir, name)) : [];
+  return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.jsonl')).map((name) => path.join(dir, name)).filter((file) => recent(file, days)) : [];
 }
 
 /** The files in Claude Code's memory folder for this project. Claude Code offers them to every session started here. */
@@ -79,16 +75,18 @@ function claudeOpening(file) {
 }
 
 // Codex: ~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl, and ~/.codex/archived_sessions/rollout-*.jsonl once
-// Codex has archived the session, which can happen within a day.
+// Codex has archived the session, which can happen within a day. After about ten days Codex compresses an
+// archived log (.jsonl.zst), and this finder does not open those: record a test before then.
 function codexLogs(days) {
   const logs = [];
   const archive = path.join(homedir(), '.codex', 'archived_sessions');
   for (const name of existsSync(archive) ? readdirSync(archive) : []) {
     const file = path.join(archive, name);
-    if (name.endsWith('.jsonl') && Date.now() - statSync(file).mtimeMs < days * 86_400_000) logs.push(file);
+    if (name.endsWith('.jsonl') && recent(file, days)) logs.push(file);
   }
+  const today = new Date();
   for (let back = 0; back < days; back++) {
-    const day = new Date(Date.now() - back * 86_400_000);
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back); // a calendar day, whatever the clock change
     const dir = path.join(
       homedir(), '.codex', 'sessions',
       String(day.getFullYear()), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0'),
@@ -103,7 +101,6 @@ function codexOpening(file) {
   let text = '';
   for (const entry of jsonLines(head(file))) {
     const payload = entry.payload ?? {};
-    if (entry.type === 'event_msg' && payload.type === 'user_message') text += `\n${payload.message ?? ''}`;
     if (entry.type === 'event_msg' && payload.item?.type === 'UserMessage') text += `\n${textOf(payload.item.content)}`;
     if (entry.type !== 'response_item') continue;
     if (payload.type === 'message' && payload.role !== 'assistant') text += `\n${textOf(payload.content)}`;
@@ -124,7 +121,7 @@ function antigravityLogs(days) {
     if (!existsSync(brain)) continue;
     for (const conversation of readdirSync(brain)) {
       const file = path.join(brain, conversation, '.system_generated', 'logs', 'transcript_full.jsonl');
-      if (existsSync(file) && Date.now() - statSync(file).mtimeMs < days * 86_400_000) logs.push(file);
+      if (existsSync(file) && recent(file, days)) logs.push(file);
     }
   }
   return logs;
@@ -143,31 +140,10 @@ export function splitAntigravityModel(name) {
   return match ? { model: match[1], effort: match[2] } : { model: name ?? null, effort: null };
 }
 
-/** The calendar day of a moment on this machine's clock, as YYYY-MM-DD. */
-export function localDate(moment) {
-  const date = new Date(moment);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-/** "call 4", "calls 4 and 7", "calls 4, 7 and 9". */
-export const callList = (numbers) => (numbers.length === 1 ? `call ${numbers[0]}` : `calls ${numbers.slice(0, -1).join(', ')} and ${numbers.at(-1)}`);
-
-/** The line a call record shows for a call that ran no action of its own. */
-export const waitLine = (numbers) => `ran: nothing new. It waited for what ${callList(numbers)} started.`;
-
-/** The line a call record shows for one picture a call returned. */
-export function pictureLine(picture) {
-  const of = picture.oneOf ? `one of the ${picture.oneOf.length} files this call viewed together; the log does not give their order` : picture.of;
-  return `picture: ${picture.file ?? 'not kept by this harness'}, showing ${picture.shows}${of ? ` (${of})` : ''}`;
-}
-
-/** Where a test's drawing lives: in the test's own folder, with every other file the contestant made. */
-export const svgPath = (contestantDir, test) => path.join(contestantDir, test, `${test}.svg`);
-
-/** The Claude Code, Codex and Antigravity session logs whose opening message `asks` accepts, newest first. */
-export function findLogs(asks, days = 7) {
+/** The Claude Code, Codex and Antigravity session logs of the last `days` days whose opening message `asks` accepts, newest first. */
+export function findLogs(asks, days) {
   return [
-    ...claudeLogs().filter((file) => asks(claudeOpening(file))),
+    ...claudeLogs(days).filter((file) => asks(claudeOpening(file))),
     ...codexLogs(days).filter((file) => asks(codexOpening(file))),
     ...antigravityLogs(days).filter((file) => asks(antigravityOpening(file))),
   ].sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
@@ -178,26 +154,14 @@ export function findLogs(asks, days = 7) {
  * Each harness names a session's log by the session: Claude Code <id>.jsonl, Codex rollout-<time>-<id>.jsonl,
  * Antigravity the folder <id>.
  */
-export function logOf(sessionId, days = 7) {
+export function logOf(sessionId, days) {
   const named = (file) => file.split(path.sep).some((part) => part === sessionId || part === `${sessionId}.jsonl` || part.endsWith(`-${sessionId}.jsonl`));
-  return [...claudeLogs(), ...codexLogs(days), ...antigravityLogs(days)].find(named) ?? null;
+  return [...claudeLogs(days), ...codexLogs(days), ...antigravityLogs(days)].find(named) ?? null;
 }
 
-/** A test of an opening message: does it ask for this test's drawing? */
-export function asksFor(contestantDir, test) {
-  const contestant = path.basename(contestantDir);
-  return (opening) => opening.includes(`${contestant}/${test}/${test}.svg`);
-}
-
-/** Splits argv into positionals and the options the session tools share. */
-export function parseArgs(argv, flags = {}) {
-  const positional = [];
-  const options = { log: null, days: 7, ...flags };
-  for (let i = 0; i < argv.length; i++) {
-    const name = argv[i].startsWith('--') ? argv[i].slice(2) : null;
-    if (name === null || !(name in options)) positional.push(argv[i]);
-    else if (typeof options[name] === 'boolean') options[name] = true;
-    else options[name] = typeof options[name] === 'number' ? Number(argv[++i]) : argv[++i];
-  }
-  return { positional, options };
-}
+/**
+ * Whether a message names a file of the project, such as `results/<contestant>/<test>/<test>.svg`,
+ * whichever way it writes the slashes. The path starts at `results/`, so that one contestant's name
+ * at the end of another's is no match.
+ */
+export const mentions = (message, file) => message.replace(/\\+/g, '/').includes(file);
