@@ -281,8 +281,28 @@ function loadContestants() {
     const index = EFFORT_ORDER.indexOf(String(effort).toLowerCase());
     return index === -1 ? EFFORT_ORDER.length : index;
   };
+  // A label holds the words of a model family with its version among them: "GPT-6.2 Sol" is the family
+  // "GPT Sol" at 6.2. Name order keeps a family together and goes through its versions by number, so
+  // GPT-6 Sol, GPT-6.1 Sol and GPT-6.2 Sol stand in a row and no other family comes between them.
+  const VERSION = /^v?\d+(\.\d+)*$/i;
+  const nameKey = (label) => {
+    const words = label.split(/[\s-]+/).filter(Boolean);
+    return {
+      family: words.filter((word) => !VERSION.test(word)).join(' '),
+      version: words.filter((word) => VERSION.test(word)).flatMap((word) => word.replace(/^v/i, '').split('.').map(Number)),
+    };
+  };
+  const byVersion = (a, b) => {
+    for (let index = 0; index < Math.max(a.length, b.length); index++) {
+      const difference = (a[index] ?? 0) - (b[index] ?? 0);
+      if (difference) return difference;
+    }
+    return 0;
+  };
+  const keys = new Map(contestants.map((contestant) => [contestant, nameKey(contestant.label)]));
   const byName = (a, b) =>
-    a.label.localeCompare(b.label) || effortRank(a.effort) - effortRank(b.effort) || a.id.localeCompare(b.id);
+    keys.get(a).family.localeCompare(keys.get(b).family) || byVersion(keys.get(a).version, keys.get(b).version) ||
+    effortRank(a.effort) - effortRank(b.effort) || a.id.localeCompare(b.id);
   // `rank` is a contestant's place in name order: the report sorts by it, and breaks every tie with it.
   contestants.sort(byName).forEach((contestant, index) => { contestant.rank = index; });
   // The report opens on the cheapest from-memory run first; a run with no measured cost goes last.
@@ -1022,7 +1042,7 @@ ${CALL_SYMBOLS}
         <p class="stamp">Generated ${generated}</p>
       </div>
     </div>
-    <button type="button" class="colhead" data-sort="name" title="Order by name">Contestant</button>
+    <button type="button" class="colhead" data-sort="name" title="Order by model family, then version">Contestant</button>
     <span class="colhead cap">The reference</span>
     ${METRICS.map((metric) => `<button type="button" class="colhead" data-sort="${metric.key}" title="${escapeHtml(metric.title)}">${escapeHtml(metric.head)}</button>`).join('\n    ')}
     <span class="colhead said-head">In its own words</span>
