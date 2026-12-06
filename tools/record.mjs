@@ -141,7 +141,7 @@ function absolute(token, cwd) {
   let file = slashed(token.replace(/^file:\/+/, '')).replace(/[.,:'")\]}]+$/, '');
   file = file.replace(/^\/([a-z])(?=\/|$)/i, '$1:');
   if (file.startsWith('~')) return null; // the user's home: never the contestant's own
-  if (/^[a-z]:/i.test(file) || file.startsWith('/')) return file;
+  if (/^[a-z]:/i.test(file) || file.startsWith('/')) return path.posix.normalize(file); // `..` can lead out of the folder the path starts in
   const base = /^(?:results|prompts|tools)\//.test(file) ? root : cwd;
   return slashed(path.resolve(base, file));
 }
