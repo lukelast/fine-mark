@@ -42,16 +42,16 @@ A harness can also write memory on its own, with no one asking:
 - `results/<model>__<effort>/`: one contestant. It holds:
   - `run.json`: what is known about the contestant and its tests (format below).
   - `from-memory/` and `from-reference/`: one folder per test. A test's folder holds its drawing, `<test>.svg`, and every other file the contestant made, kept as evidence. It is the one folder the task lets the contestant write in. Each test has a folder of its own so that a contestant who lists the folder it works in sees its own files and nothing else.
-  - `audit/`: what the audit reads and writes, for each test. `<test>.calls.txt` and `<test>.calls.json` are the call record, and `<test>.pictures/` holds every picture a call returned to the contestant. `<test>.audit.json` is the auditor's worksheet. `<test>.decisions.json` holds your decision on each flag. `<test>.log.jsonl` and `<test>.auditor.jsonl` are copies of the session logs of the contestant and of the auditor. A harness can archive or remove its own log within a day; the scripts then read these copies. The logs hold the harness's own instructions and paths of this machine, so they stay out of the website.
+  - `audit/`: what the audit reads and writes, for each test. `<test>.calls.txt` and `<test>.calls.json` are the call record, and `<test>.pictures/` holds every picture a call returned to the contestant. `<test>.audit.json` is the auditor's worksheet. `<test>.decisions.json` holds your decision on each flag. `<test>.log.jsonl` and `<test>.auditor.jsonl` are copies of the session logs of the contestant and of the auditor. A harness can archive or remove its own log within a day; the scripts then read these copies. The logs hold the harness's own instructions and paths of this machine, so they stay out of the website. `<test>.thumbs/` holds small copies of the pictures in `<test>.pictures/`, which the report shows; `build-report.mjs` makes them.
   - `<test>.webp` (or `.png`): the picture that the report shows in place of a drawing above 400 KB. `build-report.mjs` makes it.
 - `tools/`: the Node scripts, each documented in its header comment.
   - `record.mjs` writes a test's call record and its measured facts from the harness's own session log.
   - `audit.mjs` checks the auditor's worksheet against the call record, takes your decision on each flag, and writes the audit's outcome to `run.json`.
   - `check-svg.mjs` is the static check that a file is an SVG drawing and not a wrapped picture.
   - `render.mjs` turns an SVG or PNG into a PNG you can view, and needs Chrome or Edge.
-  - `build-report.mjs` writes `report.html`.
+  - `build-report.mjs` writes `report.html`. `report-calls.mjs` writes the part of it that shows what a contestant did, call by call, from the call record. The report is public and the record is not: that script removes the paths of this machine from every text, cuts code and results to their first lines, and leaves out a text that may hold a secret. When the build warns that it left a text out, read that call before you publish.
   - `publish.mjs` puts the report on the project's public website, and is run only when the user asks.
-  - `sessions.mjs`, `log.mjs` and `usage.mjs` are what the others share: they find a session's log, read it, and price its tokens.
+  - `sessions.mjs`, `log.mjs`, `usage.mjs` and `calls.mjs` are what the others share: they find a session's log, read it, price its tokens, and say in a few words what a call did.
 - `report.html`: generated and self-contained. Regenerate it; hand edits are lost.
 
 ## Run a contestant
@@ -107,7 +107,7 @@ Read `AUDITOR.md` and audit this call record: `results/<model>__<effort>/audit/<
 
 The record is made to be read whole. Its text cuts the body of each SVG, and where a contestant writes a script again it shows the new lines and names the earlier call that holds the rest. `<test>.calls.json` keeps every line. One record can still be very long. The auditor reads each command and each result in full, but in the text of a long file that the contestant wrote it may search for the lines that touch files, modules, programs and the network. It then says so in the worksheet's `notes`. When you see that note, check the same lines yourself before you confirm the audit.
 
-The auditor accounts for every call and writes the worksheet, `audit/<test>.audit.json`: the steps the contestant took, an answer to each mark, a flag on each call that broke a rule, on `from-reference` the `method`, and a `caveat` when the contestant knowingly drew something other than what was asked. `AUDITOR.md` defines all of it. It checks its own worksheet with `audit.mjs` before it replies.
+The auditor accounts for every call and writes the worksheet, `audit/<test>.audit.json`: the steps the contestant took, a line for each command that the contestant gave no label, an answer to each mark, a flag on each call that broke a rule, on `from-reference` the `method`, and a `caveat` when the contestant knowingly drew something other than what was asked. `AUDITOR.md` defines all of it. It checks its own worksheet with `audit.mjs` before it replies.
 
 Never write or correct a worksheet yourself. When the check finds a problem that the auditor left, send the check's output to the same auditor session. `audit.mjs --write` refuses a worksheet that was last written outside an auditor's session.
 

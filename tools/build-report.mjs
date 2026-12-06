@@ -11,12 +11,15 @@
 // does not make the page slow to load. The picture is results/<contestant>/<test>.webp, made when the
 // SVG is newer than it. The SVG itself stays one click away.
 // The report shows one test at a time, one compact row per contestant, and a run's full detail in a side drawer.
+// The drawer says what the contestant did, step by step and call by call: report-calls.mjs writes that part
+// from the test's call record, and says what of the record it lets into the report.
 
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkSvg } from './check-svg.mjs';
+import { CALLS_STYLE, CALL_SYMBOLS, callsSection } from './report-calls.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const resultsDir = path.join(root, 'results');
@@ -230,6 +233,8 @@ function loadContestants() {
         check,
         meta: meta ?? {},
         flag,
+        // What the contestant did, call by call, when the test has a call record. The website keeps the calls' pictures in a folder.
+        did: meta ? callsSection({ root, contestantDir: dir, test: key, meta, href: siteDir ? `calls/${entry.name}/${key}` : null }) : null,
         // Where the page finds the SVG file: beside report.html in the project, and in the website's own folder.
         href: siteDir ? `drawings/${entry.name}/${key}.svg` : `results/${entry.name}/${key}/${key}.svg`,
       };
@@ -307,16 +312,35 @@ function chips(result, inDrawer = false) {
     .join('');
 }
 
-function numberCell(contestant, test, metric, spread, isOn) {
+/**
+ * One of a run's numbers as { value, meter, standing }: the value as the table shows it, the bar that
+ * places it among the contestants, and that place in words. The bar and the place are empty and null
+ * when the number was not measured, and the place is null when the number stands alone.
+ */
+function placed(contestant, test, metric, spread) {
   const value = measure(metric, contestant.tests[test.key]);
-  const attrs = `${mark('num', test, isOn)} data-k="${metric.key}" data-name="${escapeHtml(metric.head)}"`;
-  if (value === null) return `<div ${attrs} title="Not measured"><span class="val none">—</span></div>`;
+  if (value === null) return { value: '<span class="val none">—</span>', meter: '', standing: null };
   const { values, place } = spread[test.key][metric.key];
   const below = values.filter((other) => other < value).length;
   const above = values.filter((other) => other > value).length;
   const standing = below === 0 ? 'Lowest' : above === 0 ? 'Highest' : `${ordinal(below + 1)} lowest`;
-  const title = values.length > 1 ? ` title="${standing} of ${values.length}"` : '';
-  return `<div ${attrs}${title}><span class="val">${escapeHtml(metric.show(value))}</span><span class="meter"><i style="--p:${place(value).toFixed(4)}"></i></span></div>`;
+  return {
+    value: `<span class="val">${escapeHtml(metric.show(value))}</span>`,
+    meter: `<span class="meter"><i style="--p:${place(value).toFixed(4)}"></i></span>`,
+    standing: values.length > 1 ? `${standing} of ${values.length}` : null,
+  };
+}
+
+function numberCell(contestant, test, metric, spread, isOn) {
+  const { value, meter, standing } = placed(contestant, test, metric, spread);
+  const title = meter ? standing : 'Not measured';
+  return `<div ${mark('num', test, isOn)} data-k="${metric.key}" data-name="${escapeHtml(metric.head)}"${title ? ` title="${title}"` : ''}>${value}${meter}</div>`;
+}
+
+/** The same number in the drawer, under its name and without the bar: the row beside it has the bar. */
+function measureCell(contestant, test, metric, spread) {
+  const { value, standing } = placed(contestant, test, metric, spread);
+  return `<div title="${escapeHtml([metric.title, standing].filter(Boolean).join('. '))}"><dt>${escapeHtml(metric.head)}</dt><dd>${value}</dd></div>`;
 }
 
 /** What went wrong with a run, in full: the caveat, the audit's note and the SVG check's findings. */
@@ -346,7 +370,7 @@ function notes(contestant, test, isOn) {
 }
 
 /** Everything known about one run, for the drawer. The script fills in the drawing from the row's own. */
-function detail(contestant, test) {
+function detail(contestant, test, spread) {
   const result = contestant.tests[test.key];
   const head = `<header class="d-head">
       <h2>${escapeHtml(contestant.label)}</h2>
@@ -362,17 +386,17 @@ function detail(contestant, test) {
   // A harness that does not count reasoning apart leaves it null: its output is then one number, reasoning and all.
   const reasoned = tokens?.reasoning != null;
   const prompt = tokens ? (tokens.input ?? 0) + (tokens.cacheRead ?? 0) + (tokens.cacheWrite ?? 0) : 0;
+  // The numbers of the table come first, as the table shows them. The list under them holds what the table has no room for.
+  const measures = METRICS.map((metric) => measureCell(contestant, test, metric, spread)).join('');
+  const part = (n, what) => `<span><b>${exact(n)}</b> ${what}</span>`;
   const facts = [
-    ['Time', duration(meta.durationSec)],
-    ['Cost', money(meta.costUsd) && `${money(meta.costUsd)}, the API list price of the tokens used`],
-    ['Tool calls', Number.isFinite(meta.toolCalls) ? exact(meta.toolCalls) : null],
-    ['Output tokens', tokens && (reasoned
-      ? exact(Math.max(0, (tokens.output ?? 0) - tokens.reasoning))
-      : `${exact(tokens.output ?? 0)}, reasoning included`)],
-    ['Reasoning tokens', tokens && reasoned ? exact(tokens.reasoning) : null],
-    // Cached means read back from the cache, the part of the prompt billed at the lower rate.
-    ['Input tokens', tokens && `${exact(prompt)}${prompt ? ` (${Math.round(((tokens.cacheRead ?? 0) / prompt) * 100)}% cached)` : ''}`],
-    ['SVG file', svg && `${fileSize(bytes)}${picture ? ', shown here as a picture of it' : ''}. <a href="${escapeHtml(href)}">Open the SVG</a>`, true],
+    ['Tokens', tokens && `<span class="parts">${[
+      reasoned ? part(Math.max(0, (tokens.output ?? 0) - tokens.reasoning), 'output') : part(tokens.output ?? 0, 'output, reasoning included'),
+      reasoned && part(tokens.reasoning, 'reasoning'),
+      // Cached means read back from the cache, the part of the prompt billed at the lower rate.
+      part(prompt, `input${prompt ? `, ${Math.round(((tokens.cacheRead ?? 0) / prompt) * 100)}% cached` : ''}`),
+    ].filter(Boolean).join('')}</span>${money(meta.costUsd) ? '<small>The cost is the API list price of these tokens.</small>' : ''}`, true],
+    ['SVG file', svg && `${picture ? 'Shown here as a picture of it. ' : ''}<a href="${escapeHtml(href)}">Open the SVG</a>`, true],
     ['Method', method && (method.title ? `${method.label}: ${method.title.toLowerCase()}` : method.label)],
     ['Context', meta.compactions > 0 ? `Compacted ${meta.compactions === 1 ? 'once' : `${meta.compactions} times`}. ${COMPACTED}` : null],
     ['Attempt', meta.attempt > 1 ? String(meta.attempt) : null],
@@ -384,12 +408,15 @@ function detail(contestant, test) {
     .map(([term, value, isHtml]) => `<dt>${term}</dt><dd>${isHtml ? value : escapeHtml(value)}</dd>`)
     .join('');
   const explanation = explanationOf(result);
-  const calls = Array.isArray(meta.calls) && meta.calls.length ? meta.calls : null;
+  // A test with no call record shows the auditor's steps alone.
+  const calls = !result.did && Array.isArray(meta.calls) && meta.calls.length ? meta.calls : null;
   return `${head}
     ${frame}
     ${findings(result)}
+    <dl class="measures">${measures}</dl>
     <dl class="facts">${facts}</dl>
     ${explanation ? `<section class="words"><h3>How and why, in its own words</h3>${prose(explanation)}</section>` : ''}
+    ${result.did?.html ?? ''}
     ${calls ? `<section class="calls"><h3>What it did</h3><ol>${calls.map((step) => `<li>${step.calls ? `<span class="n" title="Tool call${/^\d+$/.test(step.calls) ? '' : 's'} ${escapeHtml(step.calls)}">${escapeHtml(step.calls)}</span>` : ''}<span>${escapeHtml(step.did)}</span></li>`).join('')}</ol></section>` : ''}`;
 }
 
@@ -412,7 +439,7 @@ function row(contestant, spread) {
     ${each((test, isOn) => shot(contestant, test, isOn))}
     ${each((test, isOn) => METRICS.map((metric) => numberCell(contestant, test, metric, spread, isOn)).join(''))}
     ${each((test, isOn) => notes(contestant, test, isOn))}
-    ${TESTS.map((test) => `<template data-test="${test.key}">${detail(contestant, test)}</template>`).join('\n    ')}
+    ${TESTS.map((test) => `<template data-test="${test.key}">${detail(contestant, test, spread)}</template>`).join('\n    ')}
   </article>`;
 }
 
@@ -496,6 +523,12 @@ function client(tests) {
     const drawing = row.querySelector('.shot[data-test="' + state.test + '"] img');
     const large = drawerBody.querySelector('.frame img');
     if (drawing && large) large.src = drawing.src;
+    // The page carries each small picture of a call once; every place that shows it takes it from there.
+    const carried = drawerBody.querySelector('script.pics');
+    if (carried) {
+      const pictures = JSON.parse(carried.textContent);
+      for (const picture of drawerBody.querySelectorAll('img[data-pic]')) picture.src = pictures[picture.dataset.pic] ?? '';
+    }
     drawerBody.scrollTop = 0;
   }
 
@@ -598,6 +631,14 @@ function client(tests) {
   });
 
   drawer.querySelector('.drawer-close').addEventListener('click', close);
+
+  // In the drawer's account of the calls: open or close every step, and enlarge a picture a call returned.
+  drawerBody.addEventListener('click', (event) => {
+    const all = event.target.closest('[data-steps]');
+    if (all) for (const each of drawerBody.querySelectorAll('.step')) each.open = all.dataset.steps === 'open';
+    const seen = event.target.closest('.seen-pic');
+    if (seen) seen.classList.toggle('wide');
+  });
 
   document.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -883,10 +924,21 @@ const html = `<!doctype html>
   .drawer-body > * + * { margin-top: 14px; }
   .d-head h2 { font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; font-weight: 800; }
   .d-head p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; font-weight: 700; }
-  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; font-size: 13px; }
-  .facts dt { color: var(--soft); }
+  /* The run's numbers, as its row in the table has them. The bars stay in the table. */
+  .measures { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 8px 12px; }
+  .measures dt { font-size: 12px; font-weight: 700; color: var(--soft); white-space: nowrap; }
+  .measures .val { font-size: 19px; font-weight: 800; line-height: 1.3; letter-spacing: -0.01em; }
+  .measures .val.none { font-weight: 400; }
+  /* What the table has no room for. */
+  .facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 18px; padding-top: 12px;
+           border-top: 1px solid var(--rule); font-size: 13px; }
+  .facts dt, .facts .parts, .facts small { color: var(--soft); }
   .facts dd { font-variant-numeric: tabular-nums; }
-  .facts a { color: inherit; }
+  .facts .parts { display: flex; flex-wrap: wrap; gap: 0 16px; }
+  .facts .parts span { white-space: nowrap; }
+  .facts .parts b { font-weight: 700; color: var(--ink); }
+  .facts small { display: block; font-size: 12px; }
+  .facts a { color: inherit; font-weight: 700; }
   .drawer h3 { font-size: 14px; font-weight: 800; }
   .drawer section > * + * { margin-top: 8px; }
   .words { max-width: 62ch; line-height: 1.55; }
@@ -899,12 +951,13 @@ const html = `<!doctype html>
   .calls { font-size: 13px; color: var(--soft); }
   .calls h3 { color: var(--ink); }
   .calls li + li { margin-top: 3px; }
-
+${CALLS_STYLE}
   .credit { max-width: 84ch; padding-top: 28px; font-size: 12px; color: var(--soft); }
   .credit a { color: inherit; }
 </style>
 </head>
 <body>
+${CALL_SYMBOLS}
 <main tabindex="-1">
   <header class="head cols">
     <div class="brand">
@@ -953,7 +1006,11 @@ const html = `<!doctype html>
 const out = siteDir ? path.join(siteDir, 'index.html') : path.join(root, 'report.html');
 if (siteDir) {
   for (const contestant of contestants) {
-    for (const { svg, href, picture } of Object.values(contestant.tests)) {
+    for (const { svg, href, picture, did } of Object.values(contestant.tests)) {
+      for (const { from, to } of did?.files ?? []) {
+        mkdirSync(path.dirname(path.join(siteDir, to)), { recursive: true });
+        copyFileSync(from, path.join(siteDir, to));
+      }
       if (!svg) continue;
       const file = path.join(siteDir, href);
       mkdirSync(path.dirname(file), { recursive: true });

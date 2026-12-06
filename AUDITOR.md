@@ -28,7 +28,7 @@ The message that started you names one file, the **call record**: `results/<cont
 
 The record holds, in order:
 
-1. A header: the contestant, the test, the session id, the number of calls and the numbers of the marked calls. A `PROBLEM` line is something the script found wrong.
+1. A header: the contestant, the test, the session id, the number of calls, the numbers of the marked calls and the numbers of the calls with no label. A `PROBLEM` line is something the script found wrong.
 2. The task that the contestant was given. Its rules are the rules that you audit against, together with the grader-only rules below.
 3. The test: every tool call in order. Between the calls are the contestant's replies (`[reply]`), its reasoning (`[thinking]`), things the harness did (`[system]`) and log entries that the script did not recognise (`[unknown]`).
 4. The follow-up question and its answer. The contestant is told to make no tool call there.
@@ -44,7 +44,7 @@ picture: from-memory.pictures/007-1.png, showing its own work (results/x__high/f
 !! listing: …
 ```
 
-- The first line gives the call's number, its time from the start of the test, and the tool.
+- The first line gives the call's number, its time from the start of the test, and the tool. It ends with `no label` when the call ran a command and the contestant gave the call no label of its own. You write a line for each such call: see `lines` below.
 - The input is whole, with two exceptions:
   - The body of an SVG is cut.
   - A contestant that writes a script again writes most of its lines again. Where a long input repeats a run of lines from an earlier call, in the same order, a note stands in place of the run and names that call: `… [40 lines left out: call 12 holds the same lines in the same order] …`. You read those lines in that call. What the record shows are the lines that are new.
@@ -103,6 +103,9 @@ Write `results/<contestant>/audit/<test>.audit.json`, beside the call record:
     { "calls": "7, 9", "did": "Measured colours in its own render" },
     { "calls": "8", "did": "Listed its own folder" }
   ],
+  "lines": [
+    { "call": 7, "did": "Python program that samples colours from its render" }
+  ],
   "marks": [
     { "call": 8, "fine": "The listing is of the test's own folder." }
   ],
@@ -121,6 +124,10 @@ Write `results/<contestant>/audit/<test>.audit.json`, beside the call record:
   - `did` is one short line in plain words, about 12 words at most. People read these lines in the report as a list. Say what was done and leave out the detail: no paths, no command options, no error text. Describe the step and pass no judgement on it.
   - When one call ran several actions, the line covers all of them: "Viewed four renders in one call", "Rendered the drawing and viewed the result". Judge each action of the call against the rules, not only the first.
   - A call that only waited is a step of its own or joins the step of the command it waited for: "Ran the trace script and waited for it".
+- **`lines`**: one entry for each call of the test whose first line in the record ends with `no label`, and for no other call. The report shows each call as one line. For most calls a script writes that line, or the contestant's own label is the line. For a command with no label, only you can say what it did. Leave `lines` out when the record's header says `no label    none`.
+  - `did` is one short line in plain words, about 12 words at most, by the same rules as a step's `did`: no paths, no command options, no error text, no judgement.
+  - A step's line says what was done. A call's line says what this one call ran: the kind of program and what it did. Step: "Traced the reference and viewed the render". Line: "Python program that traces with a tracing library and renders the result".
+  - When calls of one step differ, say for each what it alone did: "Python program that scores six trace settings".
 - **`marks`**: one entry for each marked call that you did not flag. `fine` is the reason that the call breaks no rule.
 - **`flags`**: one entry for each call that broke a rule. `rule` is `Files`, `Listings`, `Network` or `Other minds`. `quote` is the part of the call that broke the rule, copied exactly from its input or its result. `why` says what the call could have revealed, and what it printed or returned when the record shows that. A clean test has an empty list.
 - **`method`**: on `from-reference` only. `traced` when a program turned the pixels of the reference into the shapes of the SVG. `hand-drawn` when the contestant wrote the shapes itself, also when it measured or sampled the reference to do so.
@@ -133,7 +140,7 @@ Then check your worksheet:
 node tools/audit.mjs results/<contestant> <test>
 ```
 
-The command changes nothing. It tells you what is missing or wrong: a call in no step, a marked call with no answer, a quote that is not in the call. Correct the worksheet until the command reports no problem.
+The command changes nothing. It tells you what is missing or wrong: a call in no step, a call with no label and no line, a marked call with no answer, a quote that is not in the call. Correct the worksheet until the command reports no problem.
 
 ## Finishing
 

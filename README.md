@@ -11,7 +11,7 @@ A contestant is one model at one thinking level. Each takes two tests, each in a
 | From memory | Memory alone: closed book, offline |
 | From reference | The reference image |
 
-Every tool call a contestant makes is audited for cheating, and the report shows each drawing beside its time, cost, token use and the contestant's own account of how it worked.
+Every tool call a contestant makes is audited for cheating, and the report shows each drawing beside its time, cost, token use, the contestant's own account of how it worked, and what it did, call by call.
 
 ## Running it
 

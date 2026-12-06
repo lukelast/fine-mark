@@ -6,8 +6,9 @@
 // stamps it, the time `at`:
 //   prompt    a message sent to the contestant: `text`
 //   call      a tool call the model made: `number`, `tool`, `input` (an object when the harness logs
-//             one, else a string), and `waitsFor`, the numbers of earlier calls, when this call only
-//             waits for what those calls started
+//             one, else a string), `waitsFor`, the numbers of earlier calls, when this call only
+//             waits for what those calls started, and `request`, a name that the calls of one reply
+//             of the model share, when the harness lets one reply make several calls
 //   ran       one action a call ran, where the harness logs that apart: `text`, the `number` of the call
 //             that started it when that is not the call made last, `startedMs` when the log gives the
 //             time it started, and `unsure`, the numbers of the calls that were running at that time,
@@ -102,7 +103,8 @@ function claudeSession(entries) {
       else if (part.type === 'tool_use' || part.type === 'server_tool_use') {
         if (numbers.has(part.id)) continue;
         numbers.set(part.id, numbers.size + 1);
-        push({ kind: 'call', number: numbers.size, tool: part.name, input: part.input });
+        // Claude Code logs each part of one reply as an entry of its own; the parts share the reply's id.
+        push({ kind: 'call', number: numbers.size, tool: part.name, input: part.input, ...(entry.message?.id ? { request: entry.message.id } : {}) });
       } else if (part.type === 'tool_result') {
         push({ kind: 'result', number: numbers.get(part.tool_use_id), ...resultParts(part.content) });
       } else push({ kind: 'unknown', text: `${part.type}: ${JSON.stringify(part)}` });
@@ -263,7 +265,7 @@ function antigravitySession(entries, log) {
       if (entry.content) push({ kind: 'reply', text: entry.content });
       for (const call of entry.tool_calls ?? []) {
         waiting.push(++calls);
-        push({ kind: 'call', number: calls, tool: call.name, input: call.args });
+        push({ kind: 'call', number: calls, tool: call.name, input: call.args, request: `step ${entry.step_index}` });
       }
     } else if (entry.type === 'GENERIC' && waiting.length) {
       const text = String(entry.content ?? '').replace(/^(?:(?:Created|Completed) At: \S+\s+)+/, '');

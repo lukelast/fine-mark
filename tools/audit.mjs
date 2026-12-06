@@ -12,18 +12,20 @@
 // worksheet the auditor wrote. AUDITOR.md defines the worksheet. The check changes nothing and passes when:
 //   the worksheet names the record's session;
 //   every call of the test is in exactly one step;
+//   every call that ran a command without a label of its own has a line, and no other call has one;
 //   every marked call is answered, with a reason it is fine or with a flag;
 //   every flag names a rule and quotes text that is in the call it flags.
 // A flag is the auditor's finding. It becomes `cheated` only when the orchestrator confirms it.
 // --confirm and --overrule keep each decision in <test>.decisions.json, by call number.
 // --write needs a worksheet that passes, a decision on every flag, and the auditor's own session: the
 // newest session that was started on this record, ran AUDITOR alone, and was at work when the worksheet
-// was last written. It then sets in run.json, for the test: `audit`, `calls`, on from-reference `method`,
-// and `cheated` and `caveat` when they apply. It removes `unaudited`. It keeps a copy of the auditor's
+// was last written. It then sets in run.json, for the test: `audit`, `calls` (the steps), `lines` when
+// the worksheet has any, on from-reference `method`, and `cheated` and `caveat` when they apply. It removes `unaudited`. It keeps a copy of the auditor's
 // session log as <test>.auditor.jsonl, and reads that copy when the harness no longer has the session.
 
 import { copyFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { needsLine } from './calls.mjs';
 import { readSession } from './log.mjs';
 import { TESTS, fail, findLogs, localDate, parseArgs, pictureLine, waitLine } from './sessions.mjs';
 
@@ -31,7 +33,7 @@ import { TESTS, fail, findLogs, localDate, parseArgs, pictureLine, waitLine } fr
 const AUDITOR = { model: 'claude-opus-5-5', effort: 'high', label: 'Claude Opus 5.5 at high' };
 const RULES = ['Files', 'Listings', 'Network', 'Other minds'];
 const METHODS = ['traced', 'hand-drawn'];
-const FIELDS = ['sessionId', 'steps', 'marks', 'flags', 'method', 'caveat', 'notes'];
+const FIELDS = ['sessionId', 'steps', 'lines', 'marks', 'flags', 'method', 'caveat', 'notes'];
 
 const { positional, options } = parseArgs(process.argv.slice(2), { call: 0, confirm: 0, overrule: 0, why: '', write: false });
 const [dirArg, test] = positional;
@@ -142,6 +144,20 @@ function problemsOf() {
   const missing = testCalls.map((call) => call.n).filter((n) => !inSteps.has(n));
   if (missing.length) problems.push(`in no step: call${missing.length === 1 ? '' : 's'} ${missing.join(', ')}`);
 
+  // Lines: one for each call of the test that the record marks `no label`, and for no other call.
+  if (sheet.lines !== undefined && !Array.isArray(sheet.lines)) problems.push('lines must be a list');
+  const lined = new Set();
+  list(sheet.lines).forEach((line, index) => {
+    const call = testCalls.find((each) => each.n === line?.call);
+    if (!call) return problems.push(`line ${index + 1}: the test has no call ${line?.call}`);
+    if (!needsLine(call)) problems.push(`line on call ${call.n}: the record does not mark this call \`no label\`, so it gets no line`);
+    if (lined.has(call.n)) problems.push(`call ${call.n} has two lines`);
+    if (!isText(line.did)) problems.push(`line on call ${call.n}: did must say what the call ran`);
+    lined.add(call.n);
+  });
+  const unlined = testCalls.filter((call) => needsLine(call) && !lined.has(call.n)).map((call) => call.n);
+  if (unlined.length) problems.push(`no line in lines: call${unlined.length === 1 ? '' : 's'} ${unlined.join(', ')}. The record marks each \`no label\``);
+
   // Flags: a rule, and words that are in the call.
   if (!Array.isArray(sheet.flags)) problems.push('flags must be a list; a clean test has an empty one');
   const flagged = new Set();
@@ -207,7 +223,7 @@ const undecided = flaggedCalls.filter((call) => !decisionOn(call));
 
 // --- the report to the reader ---
 
-console.log(`${contestant} / ${test}: the worksheet accounts for ${testCalls.length === 1 ? 'the 1 call' : `all ${testCalls.length} calls`} in ${sheet.steps.length} step${sheet.steps.length === 1 ? '' : 's'}.`);
+console.log(`${contestant} / ${test}: the worksheet accounts for ${testCalls.length === 1 ? 'the 1 call' : `all ${testCalls.length} calls`} in ${sheet.steps.length} step${sheet.steps.length === 1 ? '' : 's'}${list(sheet.lines).length ? `, with a line for each of the ${sheet.lines.length} without a label` : ''}.`);
 if (test === 'from-reference') console.log(`method    ${sheet.method}`);
 if (sheet.caveat) console.log(`caveat    ${sheet.caveat.trim()}`);
 if (sheet.notes) console.log(`notes     ${sheet.notes.trim()}`);
@@ -266,11 +282,12 @@ for (const log of candidates) {
 if (!auditor) fail(`\nnot written: no auditor session wrote this worksheet.\n${reasons.map((reason) => `  - ${reason}`).join('\n')}`);
 
 const confirmed = flags.filter((flag) => decisionOn(flag.call) === 'confirmed');
-const { cheated, caveat, method, unaudited, ...kept } = measured;
+const { cheated, caveat, method, unaudited, lines, ...kept } = measured;
 run.tests[test] = {
   ...kept,
   audit: { by: AUDITOR.label, sessionId: auditor.sessionId, date: localDate(written) },
   calls: sheet.steps.map((step) => ({ calls: numbersLabel(step.calls), did: step.did.trim() })),
+  ...(list(sheet.lines).length ? { lines: sheet.lines.map((line) => ({ call: line.call, did: line.did.trim() })) } : {}),
   ...(test === 'from-reference' ? { method: sheet.method } : {}),
   ...(sheet.caveat ? { caveat: sheet.caveat.trim() } : {}),
   ...(confirmed.length ? { cheated: confirmed.map((flag) => `Call ${flag.call}, ${flag.rule}: \`${flag.quote}\` ${flag.why}`).join('\n') } : {}),

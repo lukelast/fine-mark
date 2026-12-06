@@ -13,9 +13,12 @@
 // picture and no usage. It writes into <contestant-dir>/audit/:
 //   <test>.calls.json   every tool call of the session in order: its time, tool, whole input, result,
 //                       the pictures it returned and the marks below, with the contestant's replies and
-//                       reasoning between the calls. The follow-up turn is kept apart.
+//                       reasoning between the calls. `together` names the other calls that the model
+//                       made in the same reply. The follow-up turn is kept apart.
 //   <test>.calls.txt    the same record as text, for reading. It cuts the body of an SVG, and where a
 //                       long input repeats lines of an earlier call it names that call in their place.
+//                       `no label` on a call's first line asks the auditor for a line that says what
+//                       the call did: calls.mjs says which calls those are.
 //   <test>.pictures/    every picture a call returned, named <call>-<n>.
 //   <test>.log.jsonl    a copy of the harness's session log. A harness can remove its own log; this
 //                       script then reads the copy, so the record can be made again at any time.
@@ -36,6 +39,7 @@
 
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { LABELS, needsLine } from './calls.mjs';
 import { readSession, readT3Thread, t3Thread } from './log.mjs';
 import { TESTS, asksFor, callList, claudeMemoryFiles, fail, findLogs, localDate, logOf, parseArgs, pictureLine, root, svgPath, waitLine } from './sessions.mjs';
 import { readUsage } from './usage.mjs';
@@ -193,9 +197,6 @@ const AGENTS = [
 ];
 const AGENT_TOOLS = /^(?:Agent|Task)$|delegate|spawn|subagent/i;
 
-// A harness lets the model label a call for the person who watches. A label is words about the call, and is not run.
-const LABELS = new Set(['description', 'toolSummary']);
-
 /** Every string a call's input holds, as one text. The body of an SVG is drawing, not commands, and is left out; so is the call's label. */
 function inputText(input) {
   const texts = [];
@@ -263,6 +264,7 @@ const record = { test: [], followUp: [] };
 const calls = new Map();
 const startTimes = new Map(); // call → when each of its actions started, beside call.ran
 const unsure = []; // actions the log does not tie to one call: the calls that were running when each started
+const replies = new Map(); // the name of a reply of the model → the calls it made
 let lastCall = null;
 for (const event of session.events) {
   if (event.kind === 'prompt') continue;
@@ -271,6 +273,7 @@ for (const event of session.events) {
     lastCall = { kind: 'call', n: event.number, at: seconds(event.at), tool: event.tool, input: event.input, ran: [], ...(event.waitsFor ? { waitedFor: event.waitsFor } : {}), result: null, resultLength: 0, pictures: [], marks: [] };
     calls.set(event.number, lastCall);
     list.push(lastCall);
+    if (event.request !== undefined) (replies.get(event.request) ?? replies.set(event.request, []).get(event.request)).push(lastCall);
   } else if (event.kind === 'ran' && lastCall) {
     // A command that outlived the call that started it is logged during a later call. The log notes
     // actions as they end; a call's actions are listed as they started, which is the order of its pictures.
@@ -321,6 +324,10 @@ for (const event of session.events) {
   }
 }
 for (const name of readdirSync(picturesDir)) if (!savedPictures.has(name)) rmSync(path.join(picturesDir, name));
+// The calls of one reply were made together: the model chose them all before it saw the result of any.
+for (const made of replies.values()) {
+  if (made.length > 1) for (const call of made) call.together = made.filter((other) => other !== call).map((other) => other.n);
+}
 let cwd = slashed(root);
 for (const call of [...calls.values()].sort((a, b) => a.n - b.n)) {
   call.marks = marksOf(call, cwd);
@@ -422,9 +429,9 @@ function showInput(input, n) {
     .join('\n');
 }
 
-function showEvent(event) {
+function showEvent(event, inTest) {
   if (event.kind !== 'call') return `[${event.kind}] ${cut(event.text.trim(), 1500, 500)}\n`;
-  const lines = [`──── call ${event.n} · ${clock(event.at)} · ${event.tool}${event.ran.length > 1 ? ` · ran ${event.ran.length} actions` : ''} ────`, showInput(event.input, event.n)];
+  const lines = [`──── call ${event.n} · ${clock(event.at)} · ${event.tool}${event.ran.length > 1 ? ` · ran ${event.ran.length} actions` : ''}${inTest && needsLine(event) ? ' · no label' : ''} ────`, showInput(event.input, event.n)];
   for (const ran of event.ran) lines.push(`ran: ${fold(ran, event.n)}`);
   if (event.waitedFor) lines.push(waitLine(event.waitedFor));
   if (event.result === null) lines.push('result: none logged');
@@ -435,6 +442,7 @@ function showEvent(event) {
 }
 
 const marked = testCalls.filter((call) => call.marks.length);
+const unlabelled = testCalls.filter(needsLine);
 const text = [
   'fine-mark call record',
   `contestant  ${contestant}`,
@@ -444,6 +452,7 @@ const text = [
   `ran         ${session.start} to ${session.end} (${durationSec} s)`,
   `calls       ${testCalls.length}`,
   `marked      ${marked.length ? `${marked.length}: ${marked.map((call) => call.n).join(', ')}` : 'none'}`,
+  `no label    ${unlabelled.length ? `${unlabelled.length}: ${unlabelled.map((call) => call.n).join(', ')}` : 'none'}`,
   `pictures    ${pictures.length}, in ${picturesName}/`,
   ...(compactions ? [`compacted   ${times(compactions)}: the harness replaced the earlier conversation with a summary`] : []),
   ...problems.map((problem) => `PROBLEM     ${problem}`),
@@ -452,11 +461,11 @@ const text = [
   data.prompt ?? '(not found in the log)',
   '',
   '==== the test ====',
-  ...record.test.map(showEvent),
+  ...record.test.map((event) => showEvent(event, true)),
   '==== after the test: the follow-up question ====',
   data.followUp.question ?? '(not asked yet)',
   '',
-  ...record.followUp.map(showEvent),
+  ...record.followUp.map((event) => showEvent(event, false)),
 ].join('\n');
 
 mkdirSync(auditDir, { recursive: true });
