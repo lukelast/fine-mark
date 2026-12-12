@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="306" viewBox="0 0 600 306">
+  <defs>
+    <clipPath id="L"><rect x="19" y="22" width="278" height="269"/></clipPath>
+    <clipPath id="R"><rect x="304" y="22" width="278" height="269"/></clipPath>
+    <filter id="grain" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency=".72" numOctaves="2" seed="8" result="n"/>
+      <feColorMatrix in="n" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 .13 0"/>
+      <feBlend in="SourceGraphic" mode="multiply"/>
+    </filter>
+  </defs>
+
+  <rect width="600" height="306" fill="#fbf8e6"/>
+
+  <!-- left panel -->
+  <g clip-path="url(#L)" stroke="#17110b" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="19" y="22" width="278" height="269" fill="#e5ee58"/>
+    <path d="M19 223 Q48 212 80 220 T139 219 Q172 210 202 222 T250 218 Q278 211 297 219 V292 H19Z" fill="#b98247"/>
+    <path d="M19 270 Q55 249 87 263 T150 257 Q187 247 214 261 T265 247 Q287 239 297 249 V292 H19Z" fill="#c69350" opacity=".72"/>
+    <!-- left fire -->
+    <path d="M20 292 L20 166 C31 151 32 132 40 111 C43 137 39 150 48 159 C55 143 62 128 67 116 C70 141 63 153 73 164 C81 145 89 136 92 119 C99 144 88 162 93 176 C103 158 106 144 112 137 C111 165 98 184 101 200 C91 212 87 236 93 257 L71 250 L57 272 L43 251 L31 269 Z" fill="#f6da42"/>
+    <path d="M20 291 L20 203 C28 189 29 172 35 151 C37 177 32 192 43 205 C50 189 53 169 60 153 C61 179 52 198 63 212 C72 198 78 179 84 166 C86 191 72 210 78 225 C65 235 61 252 64 267 L45 255 L35 273 Z" fill="#f6a92e"/>
+    <path d="M181 292 C188 272 195 254 205 239 C208 216 202 204 214 181 C218 207 214 222 224 230 C235 208 240 183 250 160 C255 188 245 204 254 214 C267 192 278 176 289 152 C287 181 273 204 278 218 C287 204 293 190 297 184 V292 Z" fill="#f8d848"/>
+    <path d="M214 290 C221 271 224 254 233 242 C238 228 235 213 245 194 C249 214 245 226 254 236 C264 219 277 200 289 189 C284 213 272 229 279 242 C287 232 292 222 297 217 V292Z" fill="#f29c28"/>
+    <path d="M27 235 Q36 244 37 257 M48 228 Q43 246 48 263 M74 230 Q81 242 78 255 M190 267 Q202 256 207 245 M218 260 Q224 244 229 232 M265 260 Q276 244 279 228" fill="none" stroke="#80512a" stroke-width="1.25"/>
+    <!-- smoky ceiling -->
+    <path d="M19 22 H297 V54 C287 56 279 49 271 45 C261 59 243 61 226 53 C215 66 195 65 184 53 C168 65 147 63 137 52 C120 64 101 61 91 51 C77 61 57 61 48 51 C39 57 28 54 19 50Z" fill="#a38762"/>
+    <path d="M19 29 Q43 35 64 29 M84 31 Q105 38 126 32 M159 28 Q178 34 193 29 M231 29 Q253 37 275 31 M24 47 Q39 50 52 45 M103 48 Q119 54 134 47 M201 49 Q218 55 234 46" fill="none" stroke="#664b36" stroke-width="1.2"/>
+    <!-- window -->
+    <rect x="192" y="74" width="35" height="57" rx="2" fill="#4e5b3d"/>
+    <rect x="197" y="79" width="25" height="43" fill="#89935e"/>
+    <path d="M199 111 L215 82 M204 117 L221 91 M200 101 L210 83" fill="none" stroke="#4c4d2f" stroke-width="1"/>
+    <path d="M191 128 Q209 134 227 128" fill="none"/>
+    <!-- table -->
+    <path d="M178 200 Q230 193 298 202 L298 222 Q232 229 178 216Z" fill="#c58a3f"/>
+    <path d="M181 205 Q239 212 297 205" fill="none" stroke="#f0b852" stroke-width="2"/>
+    <path d="M207 222 L204 291 M280 222 L285 291" fill="none" stroke="#6e482d" stroke-width="3"/>
+    <path d="M208 274 Q245 280 282 274" fill="none" stroke="#7c4c2d" stroke-width="2"/>
+    <!-- cup left -->
+    <path d="M228 171 L250 171 L248 199 Q238 203 228 198Z" fill="#e7e6ad"/>
+    <path d="M250 177 Q264 176 263 185 Q261 191 250 188" fill="none"/>
+    <path d="M230 171 Q239 174 249 171" fill="none"/>
+    <!-- seated dog body -->
+    <path d="M112 184 Q104 201 108 223 L111 249 Q120 256 137 249 L163 252 Q174 240 169 218 L158 187Z" fill="#d18b36"/>
+    <path d="M112 230 L112 267 M137 235 L137 273 M160 231 L160 267" fill="none" stroke="#3c2417" stroke-width="4"/>
+    <path d="M104 215 Q126 214 146 219 L164 222 L163 234 Q139 229 105 229Z" fill="#a65b2b"/>
+    <!-- left dog head -->
+    <path d="M125 108 Q147 101 164 116 Q172 125 172 141 Q178 150 193 154 Q208 159 205 168 Q202 178 186 179 L170 175 Q166 199 151 211 Q135 222 117 212 Q98 202 98 178 Q98 145 107 122 Q113 113 125 108Z" fill="#d58e36"/>
+    <path d="M106 145 Q95 150 94 170 Q92 183 102 188 Q112 184 118 162 Q121 149 116 143Z" fill="#2b1b0f"/>
+    <path d="M128 126 Q139 118 147 126 Q153 136 149 147 Q146 157 136 154 Q127 151 126 141Z" fill="#fffdea"/>
+    <ellipse cx="139" cy="140" rx="6" ry="11" fill="#23170f" stroke="none"/>
+    <path d="M154 133 Q164 127 171 136 Q176 146 171 155 Q167 162 158 157 Q151 152 150 143Z" fill="#fffdea"/>
+    <ellipse cx="164" cy="146" rx="6" ry="10" fill="#23170f" stroke="none"/>
+    <path d="M173 155 Q186 151 198 157 Q205 162 199 169 Q190 177 174 171 Q167 167 173 155Z" fill="#2a1a0d"/>
+    <path d="M172 178 Q187 187 199 176" fill="none" stroke="#56301b" stroke-width="2"/>
+    <path d="M153 169 Q161 175 169 177" fill="none" stroke="#7c421f" stroke-width="1.6"/>
+    <!-- little burnt tuft / hat -->
+    <path d="M116 118 Q110 109 119 106 Q128 102 133 109 Q137 113 132 117Z" fill="#f0aa3d"/>
+    <path d="M109 122 Q119 116 132 116 Q140 118 139 123 Q129 130 115 129 Q106 128 109 122Z" fill="#55301b"/>
+    <path d="M119 130 Q120 143 117 153 M111 194 Q119 205 130 208 M123 191 Q130 203 139 205" fill="none" stroke="#7d431f" stroke-width="1.6"/>
+    <!-- paws over table -->
+    <path d="M146 208 Q155 205 160 215 Q165 218 171 216 Q177 215 178 220 Q178 228 168 229 Q158 230 153 224 Q145 226 142 220Z" fill="#d18b36"/>
+  </g>
+  <rect x="19" y="22" width="278" height="269" fill="none" stroke="#15100b" stroke-width="2.5"/>
+
+  <!-- right panel -->
+  <g clip-path="url(#R)" stroke="#17110b" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="304" y="22" width="278" height="269" fill="#f5c944"/>
+    <path d="M304 220 Q335 205 361 220 T418 217 Q447 204 478 221 T532 212 Q559 205 582 218 V292 H304Z" fill="#d08d44"/>
+    <path d="M304 292 C319 265 324 241 337 224 C340 203 334 182 346 157 C350 183 345 200 355 208 C365 190 373 164 380 143 C385 169 376 188 386 198 C397 177 410 159 418 140 C422 171 408 195 416 212 C429 187 444 170 454 143 C457 174 446 197 457 211 C470 191 480 172 488 147 C495 178 481 204 489 217 C503 194 518 179 530 151 C535 183 521 204 531 217 C547 198 564 179 582 163 V292 Z" fill="#f8dc47"/>
+    <path d="M304 292 C321 266 327 247 337 231 C341 212 339 198 348 181 C350 208 348 224 358 231 C366 215 373 195 381 179 C385 207 377 222 387 232 C400 215 411 194 420 177 C422 205 414 222 423 231 C439 210 448 192 459 174 C462 203 451 222 462 232 C475 214 489 196 501 177 C502 205 492 222 503 235 C515 218 529 202 544 185 C544 211 533 229 542 238 C555 223 569 205 582 192 V292Z" fill="#f5a42b"/>
+    <path d="M307 238 Q321 247 322 263 M331 241 Q326 259 330 274 M358 247 Q366 260 363 276 M522 252 Q535 239 542 226 M553 264 Q567 248 571 232" fill="none" stroke="#89522a" stroke-width="1.25"/>
+    <!-- right smoke -->
+    <path d="M304 22 H582 V61 Q568 63 558 53 Q545 68 527 63 Q516 76 497 67 Q485 80 468 70 Q455 82 438 72 Q425 82 407 72 Q393 83 377 70 Q359 78 347 66 Q329 72 316 60 Q309 62 304 60Z" fill="#9c7c61"/>
+    <path d="M306 31 Q326 36 347 29 M374 32 Q393 39 412 31 M438 31 Q459 40 479 30 M505 34 Q524 42 545 32 M558 45 Q569 51 580 45 M313 53 Q331 57 347 50 M481 53 Q500 60 518 51" fill="none" stroke="#614938" stroke-width="1.2"/>
+    <!-- big dog body and neck -->
+    <path d="M348 211 Q339 232 344 258 L348 294 H441 Q441 266 429 242 Q423 222 430 195Z" fill="#d48832"/>
+    <path d="M356 244 Q347 264 352 292 M380 246 Q373 271 378 294 M405 245 Q415 267 414 294" fill="none" stroke="#88451f" stroke-width="2"/>
+    <!-- big dog head -->
+    <path d="M383 108 Q408 104 427 121 Q438 131 440 148 Q447 158 463 164 Q481 167 493 174 Q501 181 494 193 Q487 205 469 208 Q454 210 438 204 Q434 232 415 248 Q397 263 374 253 Q347 242 338 214 Q329 184 336 153 Q343 121 365 111Z" fill="#d88d35"/>
+    <path d="M346 148 Q333 151 326 171 Q318 192 319 211 Q320 225 330 230 Q341 228 349 211 Q357 189 359 166 Q359 153 346 148Z" fill="#2a1a0f"/>
+    <!-- top tuft and band -->
+    <path d="M349 119 Q345 102 355 94 Q365 86 376 91 Q389 96 393 111 Q392 121 383 126Z" fill="#e59a35"/>
+    <path d="M346 124 Q361 118 379 119 Q396 117 405 124 Q411 130 404 136 Q391 143 370 140 Q352 138 346 132Z" fill="#4b2b18"/>
+    <!-- eyes -->
+    <ellipse cx="383" cy="177" rx="19" ry="24" fill="#fffef0"/>
+    <ellipse cx="384" cy="179" rx="10" ry="16" fill="#22170d" stroke="none"/>
+    <ellipse cx="419" cy="174" rx="19" ry="24" fill="#fffef0"/>
+    <ellipse cx="423" cy="177" rx="11" ry="17" fill="#22170d" stroke="none"/>
+    <!-- muzzle and nose -->
+    <path d="M435 173 Q456 160 478 165 Q493 168 498 179 Q500 193 487 201 Q470 210 449 203 Q437 198 435 188Z" fill="#dc9136" stroke="none"/>
+    <path d="M470 166 Q481 161 492 168 Q500 175 496 186 Q492 196 481 198 Q468 198 464 188 Q463 177 470 166Z" fill="#2a190d"/>
+    <path d="M442 207 Q450 223 464 226 Q477 228 484 216 Q474 242 459 241 Q445 238 437 221Z" fill="#22150d"/>
+    <path d="M447 215 Q456 224 468 223" fill="none" stroke="#f1e6bb" stroke-width="3"/>
+    <path d="M445 204 Q455 210 464 208" fill="none" stroke="#63331a" stroke-width="1.7"/>
+    <!-- speech balloon -->
+    <path d="M370 22 H548 Q566 22 570 37 Q574 55 565 72 Q556 91 532 94 Q504 97 469 94 Q461 108 447 140 Q450 119 451 95 H410 Q385 93 375 80 Q364 66 367 45 Q368 31 370 22Z" fill="#fffdf1"/>
+    <text x="389" y="62" fill="#321b14" stroke="none" font-family="Comic Sans MS, Segoe Print, cursive" font-size="18" font-weight="700" letter-spacing="1.6">THIS IS FINE.</text>
+    <!-- cup right -->
+    <path d="M527 233 Q548 237 568 233 L565 273 Q547 279 530 272Z" fill="#e8e5b4"/>
+    <path d="M568 242 Q580 241 580 250 Q579 258 567 256" fill="none"/>
+    <path d="M528 233 Q547 238 568 233" fill="none"/>
+    <path d="M510 291 Q527 280 547 283 Q566 285 581 291" fill="none"/>
+  </g>
+  <rect x="304" y="22" width="278" height="269" fill="none" stroke="#15100b" stroke-width="2.5"/>
+  <path d="M300 22 V292" fill="none" stroke="#15100b" stroke-width="3"/>
+</svg>

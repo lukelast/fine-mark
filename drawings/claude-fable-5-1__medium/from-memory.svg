@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 800 400" font-family="Comic Sans MS,Arial,sans-serif" font-weight="700" font-size="17">
+<defs>
+<g id="f"><path fill="#f26b1d" d="M0 0C-30-20-38-70-10-105C-14-75 2-62 4-40C14-58 8-78 2-92C22-70 34-30 6-5Z"/><path fill="#ffd23c" d="M0-6C-14-20-16-48-4-70C-6-50 4-44 5-30C11-40 9-52 6-60C18-45 20-20 4-8Z"/></g>
+<g id="fl"><use xlink:href="#f" transform="translate(30 255)"/><use xlink:href="#f" transform="translate(70 258) scale(.8)"/><use xlink:href="#f" transform="translate(110 262) scale(1.1)"/><use xlink:href="#f" transform="translate(300 262) scale(1.1)"/><use xlink:href="#f" transform="translate(340 258) scale(.9)"/><use xlink:href="#f" transform="translate(375 256) scale(1.2)"/><use xlink:href="#f" transform="translate(395 160) scale(1.4)"/><use xlink:href="#f" transform="translate(10 150) scale(1.5)"/><use xlink:href="#f" transform="translate(30 390) scale(.9)"/><use xlink:href="#f" transform="translate(372 395) scale(1.1)"/><use xlink:href="#f" transform="translate(380 60) scale(.9)"/><use xlink:href="#f" transform="translate(20 50) scale(.9)"/><use xlink:href="#f" transform="translate(300 262) scale(-1.1 1.1)"/></g>
+<g id="bg"><rect width="400" height="400" fill="#ddb398"/><rect y="260" width="400" height="140" fill="#b47c57"/><g fill="#8f7570" opacity=".7"><ellipse cx="60" cy="40" rx="90" ry="40"/><ellipse cx="330" cy="30" rx="100" ry="45"/><ellipse cx="200" cy="15" rx="120" ry="35"/></g><use xlink:href="#fl"/><rect x="60" y="282" width="280" height="118" fill="#7a4a26"/><rect x="40" y="262" width="320" height="22" fill="#a86a38"/><rect x="40" y="262" width="320" height="6" fill="#c9884c"/></g>
+<g id="dog"><path fill="#e9b55e" d="M150 275C140 215 170 190 200 185C235 185 260 215 252 275Z"/><path fill="#e9b55e" d="M150 120c-30 25-28 70-5 85c15 8 25-10 20-30M250 120c30 25 28 70 5 85c-15 8-25-10-20-30"/><ellipse cx="200" cy="150" rx="58" ry="48" fill="#e9b55e"/><ellipse cx="214" cy="168" rx="34" ry="22" fill="#eec074"/><ellipse cx="237" cy="162" rx="11" ry="8" fill="#222"/><circle cx="186" cy="142" r="5" fill="#111"/><circle cx="212" cy="138" r="5" fill="#111"/><path fill="none" stroke="#111" stroke-width="3" d="M186 176q16 18 40 6"/><path fill="#6b3f1f" d="M172 112q28-30 56 0v-8h-56z"/><rect x="178" y="80" width="44" height="30" rx="6" fill="#6b3f1f"/><path fill="#8f5a2a" d="M172 110h56v-8h-56z"/></g>
+<g id="mug"><rect width="30" height="36" rx="3" fill="#fff" stroke="#333" stroke-width="2"/><path fill="none" stroke="#333" stroke-width="5" d="M30 10q14 0 14 9t-14 9"/></g>
+</defs>
+<use xlink:href="#bg"/>
+<use xlink:href="#dog"/>
+<path fill="#e9b55e" d="M160 230q-20 20-10 48h30l5-34M240 230q20 20 15 48h-32l-5-34"/>
+<use xlink:href="#mug" transform="translate(200 236)"/>
+<path fill="#e9b55e" d="M178 250q-10 25 40 25q35 2 24-25z"/>
+<path fill="#fff" stroke="#222" stroke-width="2" d="M22 22h150q8 0 8 8v34q0 8-8 8h-80l-22 22l-6-22h-42q-8 0-8-8v-34q0-8 8-8z"/>
+<text x="46" y="55">This is fine.</text>
+<g transform="translate(400)">
+<use xlink:href="#bg"/>
+<use xlink:href="#dog"/>
+<path fill="#e9b55e" d="M160 230q-20 20-10 48h30l5-34"/>
+<path fill="#e9b55e" d="M250 225q30 10 20 50h-32l-5-30z"/>
+<path fill="#e9b55e" d="M232 212q10-50 30-45q15 10 2 44z"/>
+<use xlink:href="#mug" transform="translate(222 158) rotate(-12)"/>
+<path fill="#e9b55e" d="M236 184q-12 22 20 24q24 0 16-24z"/>
+<use xlink:href="#f" transform="translate(264 200) scale(.55)"/>
+<use xlink:href="#f" transform="translate(222 85) scale(.5)"/>
+<path fill="#fff" stroke="#222" stroke-width="2" d="M20 14h300q8 0 8 8v52q0 8-8 8h-60l-28 22l2-22h-214q-8 0-8-8v-52q0-8 8-8z"/>
+<text x="38" y="42">I'm okay with the events</text>
+<text x="38" y="68">that are unfolding currently.</text>
+</g>
+<path fill="none" stroke="#111" stroke-width="4" d="M2 2h796v396h-796zM400 0v400"/>
+</svg>

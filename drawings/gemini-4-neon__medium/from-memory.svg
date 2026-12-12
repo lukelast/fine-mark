@@ -1,0 +1,201 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 410" width="800" height="410">
+<defs>
+<clipPath id="p1"><rect x="12" y="12" width="382" height="386"/></clipPath>
+<clipPath id="p2"><rect x="406" y="12" width="382" height="386"/></clipPath>
+<style>
+.k{stroke:#161210;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ks{stroke:#161210;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.f1{fill:#da361b;stroke:#161210;stroke-width:2.4;stroke-linejoin:round}
+.f2{fill:#f57f1e}
+.f3{fill:#ffe14a}
+.d{fill:#e0ab5c;stroke:#161210;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.e{fill:#8d5730;stroke:#161210;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.h{fill:#6e4326;stroke:#161210;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.m{fill:#f5f2e8;stroke:#161210;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.t{font-family:'Comic Sans MS','Chalkboard SE','Segoe Print',sans-serif;font-weight:700;fill:#161210;text-anchor:middle}
+</style>
+</defs>
+
+<rect width="800" height="410" fill="#fff"/>
+
+<!-- PANEL 1 -->
+<g clip-path="url(#p1)">
+  <rect x="12" y="12" width="382" height="386" fill="#a8b099"/>
+  <polygon points="12,12 128,12 128,266 12,316" fill="#929b84" stroke="#161210" stroke-width="2"/>
+  <polygon points="12,316 128,266 394,266 394,398 12,398" fill="#7c6c5a" stroke="#161210" stroke-width="2"/>
+  <polygon points="128,255 394,255 394,266 128,266" fill="#827565" stroke="#161210" stroke-width="1.6"/>
+  <polygon points="12,302 128,255 128,266 12,316" fill="#726556" stroke="#161210" stroke-width="1.6"/>
+
+  <!-- Door -->
+  <g class="ks">
+    <polygon points="30,96 98,86 98,266 30,294" fill="#9c7c56"/>
+    <polygon points="39,108 89,100 89,174 39,186" fill="#8c6d49"/>
+    <polygon points="39,198 89,186 89,256 39,274" fill="#8c6d49"/>
+    <circle cx="86" cy="188" r="3.4" fill="#d9b759"/>
+  </g>
+
+  <!-- Framed picture -->
+  <g class="ks">
+    <rect x="218" y="96" width="64" height="50" fill="#6f4b30"/>
+    <rect x="225" y="103" width="50" height="36" fill="#cfd6c4"/>
+    <path d="M225 132 Q242 117 256 126 T275 121 L275 139 L225 139 Z" fill="#8fa382" stroke="none"/>
+    <circle cx="241" cy="114" r="4.5" fill="#e5ce7b" stroke="none"/>
+  </g>
+
+  <!-- Billowing puffy ceiling smoke (convex puffs bulging downward) -->
+  <path d="M8 8 L398 8 L398 112 C384 128 352 128 340 108 C324 128 286 130 270 108 C252 124 220 124 206 104 C188 122 152 124 136 104 C118 124 80 126 62 106 C44 124 18 124 8 110 Z" fill="#5e554e" stroke="#161210" stroke-width="2.2"/>
+  <path d="M8 8 L398 8 L398 78 C378 96 340 96 322 76 C300 98 258 98 238 76 C214 96 174 96 154 76 C130 96 88 96 68 76 C46 94 20 92 8 78 Z" fill="#3e3834"/>
+  <path d="M8 8 L398 8 L398 46 C366 64 316 62 288 44 C252 64 196 64 164 44 C126 64 68 62 36 44 C22 54 12 52 8 46 Z" fill="#2c2724"/>
+
+  <!-- Wavy, S-curved Background Flames -->
+  <path class="f1" d="M8 314 C6 250 32 228 28 190 C38 214 44 234 52 208 C46 164 78 134 74 102 C92 132 90 166 108 192 C112 162 136 146 136 126 C150 154 150 180 168 194 C172 156 196 142 196 118 C212 146 216 172 234 190 C238 148 268 126 268 96 C286 128 286 162 308 182 C314 136 348 112 346 82 C366 116 368 148 398 126 L398 345 L8 345 Z"/>
+  <path class="f2" d="M12 322 C14 268 34 252 34 222 C44 242 48 254 58 230 C56 192 80 166 80 140 C94 168 96 194 114 214 C120 188 138 174 142 156 C154 182 158 202 174 214 C180 182 198 170 202 150 C214 176 220 194 238 210 C244 176 268 156 272 132 C286 162 290 186 312 204 C320 166 346 146 350 122 C366 152 372 174 396 160 L396 345 L12 345 Z"/>
+  <path class="f3" d="M20 332 C24 290 40 278 44 256 C54 272 60 278 70 258 C72 228 88 208 90 188 C102 212 108 228 124 242 C132 220 146 210 152 196 C164 218 170 230 184 238 C192 214 204 206 210 190 C222 214 230 224 244 236 C254 210 272 196 278 176 C292 202 300 218 318 230 C328 202 348 186 356 168 C370 194 378 208 396 198 L396 345 L20 345 Z"/>
+  <path class="f1" d="M72 90 C66 76 80 68 80 56 C88 68 84 82 72 90 Z"/>
+  <path class="f1" d="M338 76 C332 62 346 52 348 40 C356 54 350 68 338 76 Z"/>
+
+  <!-- Chair -->
+  <g class="k">
+    <rect x="114" y="198" width="9" height="82" rx="2" fill="#7d4e2d"/>
+    <rect x="123" y="206" width="28" height="9" fill="#8f5a34"/>
+    <rect x="123" y="226" width="26" height="8" fill="#8f5a34"/>
+    <rect x="148" y="200" width="8" height="78" rx="2" fill="#7d4e2d"/>
+    <rect x="118" y="278" width="8" height="74" fill="#6b4123"/>
+    <rect x="168" y="278" width="8" height="74" fill="#6b4123"/>
+    <rect x="132" y="280" width="7" height="62" fill="#59351c"/>
+    <path d="M110 272 L182 272 L178 283 L114 283 Z" fill="#9c643b"/>
+  </g>
+
+  <!-- Dog (Panel 1) -->
+  <g>
+    <!-- Soft rounded legs -->
+    <path class="d" d="M154 273 Q174 273 182 280 Q186 296 184 316 Q180 322 172 320 Q168 302 168 288 L150 285 Z"/>
+    <!-- Torso -->
+    <path class="d" d="M138 220 C128 242 130 264 136 274 L178 274 C184 256 182 234 174 218 Z"/>
+    <!-- Far arm -->
+    <path class="d" d="M174 233 Q192 236 210 243 Q215 247 209 251 Q192 250 174 245 Z"/>
+    <!-- Head & Snout -->
+    <path class="d" d="M144 202 C142 180 156 168 172 170 C184 172 188 182 192 187 C201 189 208 196 206 205 C204 214 194 219 182 219 C174 226 160 228 150 222 C145 216 144 210 144 202 Z"/>
+    <!-- Ear -->
+    <path class="e" d="M148 197 C137 200 134 218 140 227 C146 234 155 226 155 213 C155 205 152 199 148 197 Z"/>
+    <!-- Eyes -->
+    <circle cx="171" cy="190" r="7.6" fill="#fff" stroke="#161210" stroke-width="2.1"/>
+    <circle cx="187" cy="189" r="7.2" fill="#fff" stroke="#161210" stroke-width="2.1"/>
+    <circle cx="173" cy="190" r="1.8" fill="#161210"/>
+    <circle cx="189" cy="189" r="1.8" fill="#161210"/>
+    <!-- Nose & Smile -->
+    <ellipse cx="204" cy="196" rx="5.2" ry="4" fill="#161210"/>
+    <path d="M184 211 Q193 214 200 210" fill="none" stroke="#161210" stroke-width="1.9" stroke-linecap="round"/>
+    <!-- Bowler Hat -->
+    <g transform="rotate(-7 164 170)">
+      <path class="h" d="M148 172 C148 156 155 150 164 150 C173 150 180 156 180 172 Z"/>
+      <path d="M148 165 Q164 169 180 165 L180 171 Q164 175 148 171 Z" fill="#3b2111"/>
+      <path class="h" d="M140 171 Q164 179 188 171 Q189 175 184 177 Q164 184 144 177 Q139 175 140 171 Z"/>
+    </g>
+  </g>
+
+  <!-- Table -->
+  <g class="k">
+    <rect x="200" y="264" width="11" height="106" fill="#6b4123"/>
+    <rect x="326" y="264" width="11" height="106" fill="#6b4123"/>
+    <rect x="222" y="268" width="9" height="90" fill="#59351c"/>
+    <rect x="306" y="268" width="9" height="90" fill="#59351c"/>
+    <rect x="192" y="254" width="152" height="13" rx="2" fill="#7d4e2d"/>
+    <path d="M184 246 L352 246 L346 257 L190 257 Z" fill="#a86e42"/>
+  </g>
+
+  <!-- Dog's near arm resting ON the tabletop -->
+  <path class="d" d="M154 235 Q174 245 208 244 Q218 244 217 250 Q200 255 153 247 Z"/>
+
+  <!-- Coffee Mug on Table -->
+  <g>
+    <path d="M226 226 C218 227 218 242 226 243" fill="none" stroke="#161210" stroke-width="5" stroke-linecap="round"/>
+    <path d="M226 226 C218 227 218 242 226 243" fill="none" stroke="#f5f2e8" stroke-width="2.2" stroke-linecap="round"/>
+    <path class="m" d="M226 221 L248 221 L246 248 Q237 251 228 248 Z"/>
+    <ellipse cx="237" cy="221" rx="11" ry="3.2" fill="#4f2f1a" stroke="#161210" stroke-width="2"/>
+  </g>
+
+  <!-- Foreground Wavy Flames (Panel 1) -->
+  <path class="f1" d="M8 400 L8 288 C20 314 28 322 38 292 C48 318 60 334 74 310 C86 338 106 352 126 332 C142 356 164 364 186 344 C206 364 230 364 250 338 C268 358 292 350 310 318 C326 340 346 322 358 286 C370 314 384 314 398 288 L398 400 Z"/>
+  <path class="f2" d="M12 400 L12 326 C26 346 34 348 44 324 C56 348 70 356 82 336 C96 360 118 368 136 354 C152 374 176 378 196 362 C216 380 240 378 258 356 C276 374 300 368 318 342 C334 360 352 346 366 318 C378 340 388 340 398 322 L398 400 Z"/>
+  <path class="f3" d="M20 400 L20 356 C36 372 48 370 58 352 C70 374 88 376 102 362 C118 382 140 384 158 374 C178 390 202 390 222 378 C242 392 266 386 284 370 C304 384 326 376 344 358 C360 374 378 364 396 348 L396 400 Z"/>
+</g>
+<rect x="12" y="12" width="382" height="386" fill="none" stroke="#161210" stroke-width="3.2"/>
+
+<!-- PANEL 2 -->
+<g clip-path="url(#p2)">
+  <rect x="406" y="12" width="382" height="386" fill="#d13419"/>
+
+  <!-- Billowing puffy smoke across top -->
+  <path d="M402 8 L792 8 L792 126 C774 146 736 146 716 122 C694 146 650 146 628 122 C604 144 562 144 540 120 C514 144 472 146 450 124 C432 140 412 138 402 126 Z" fill="#5e554e" stroke="#161210" stroke-width="2.4"/>
+  <path d="M402 8 L792 8 L792 88 C764 110 720 108 696 84 C668 108 618 108 592 84 C562 108 514 106 488 84 C460 106 422 104 402 88 Z" fill="#3e3834"/>
+  <path d="M402 8 L792 8 L792 50 C752 68 698 66 664 46 C622 66 560 66 522 46 C480 64 432 62 402 48 Z" fill="#2c2724"/>
+
+  <!-- Wavy, S-curved Background Flames (shifted away from hat crown) -->
+  <path class="f1" d="M402 260 C404 186 432 152 430 108 C450 144 452 178 474 202 C480 160 500 134 498 106 C518 138 524 168 552 190 C562 146 594 124 596 96 C616 132 622 162 648 186 C658 138 696 112 700 76 C722 118 726 150 748 176 C758 138 778 116 792 92 L792 402 L402 402 Z"/>
+  <path class="f2" d="M404 294 C412 228 434 198 436 160 C454 192 460 216 482 234 C492 196 510 174 512 150 C530 182 542 204 566 222 C578 184 602 166 606 144 C624 176 634 198 658 216 C672 178 700 156 706 124 C724 164 732 188 754 208 C766 174 782 158 792 140 L792 402 L404 402 Z"/>
+  <path class="f3" d="M406 332 C418 274 440 248 444 220 C462 248 472 262 492 276 C506 244 524 226 528 206 C544 234 558 248 580 264 C594 234 614 218 620 200 C638 228 650 242 672 256 C688 224 708 206 716 182 C732 216 744 232 762 248 C774 220 786 208 792 196 L792 402 L406 402 Z"/>
+  <!-- Wisps & embers -->
+  <path class="f1" d="M424 94 C418 78 434 68 436 54 C444 68 438 84 424 94 Z"/>
+  <path class="f1" d="M588 86 C582 72 596 62 598 50 C606 64 600 76 588 86 Z"/>
+  <circle cx="468" cy="112" r="3.4" fill="#ffe14a"/>
+  <circle cx="566" cy="108" r="2.8" fill="#ffe14a"/>
+  <circle cx="766" cy="114" r="3.2" fill="#ffe14a"/>
+
+  <!-- Dog (Panel 2 Close-Up) -->
+  <g>
+    <path class="d" d="M454 402 C454 338 468 292 496 274 L584 274 C612 292 624 338 626 402 Z"/>
+    <path d="M458 400 C458 344 472 300 498 280 L514 280 C494 310 486 352 488 400 Z" fill="#cb9549"/>
+    <path class="d" d="M476 220 C474 170 508 146 550 152 C578 156 592 178 600 194 C620 198 634 212 630 232 C626 252 606 264 580 264 C568 280 546 290 520 286 C492 282 478 256 476 220 Z"/>
+    <path class="e" d="M486 212 C462 218 456 262 468 284 C480 302 504 288 504 258 C504 234 498 218 486 212 Z"/>
+
+    <!-- Eyes -->
+    <circle cx="542" cy="198" r="19" fill="#fff" stroke="#161210" stroke-width="2.7"/>
+    <circle cx="582" cy="196" r="17.5" fill="#fff" stroke="#161210" stroke-width="2.7"/>
+    <circle cx="547" cy="198" r="3.3" fill="#161210"/>
+    <circle cx="587" cy="196" r="3.3" fill="#161210"/>
+
+    <!-- Nose & Smile -->
+    <ellipse cx="626" cy="212" rx="11.5" ry="9" fill="#161210"/>
+    <ellipse cx="623" cy="208" rx="3" ry="1.6" fill="#555" transform="rotate(-15 623 208)"/>
+    <path d="M562 248 Q590 256 614 246" fill="none" stroke="#161210" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M558 244 Q562 248 560 253" fill="none" stroke="#161210" stroke-width="2.1" stroke-linecap="round"/>
+
+    <!-- Bowler Hat -->
+    <g transform="rotate(-8 532 152)">
+      <path class="h" d="M496 154 C496 124 512 114 532 114 C552 114 568 124 568 154 Z"/>
+      <path d="M496 142 Q532 149 568 142 L568 151 Q532 158 496 151 Z" fill="#3b2111"/>
+      <path class="h" d="M480 151 Q532 166 584 151 Q587 157 578 161 Q532 175 486 161 Q477 157 480 151 Z"/>
+    </g>
+
+    <!-- Coffee Mug -->
+    <g>
+      <path d="M614 298 C593 300 593 338 616 340" fill="none" stroke="#161210" stroke-width="8.5" stroke-linecap="round"/>
+      <path d="M614 298 C593 300 593 338 616 340" fill="none" stroke="#f5f2e8" stroke-width="3.8" stroke-linecap="round"/>
+      <path class="m" d="M612 286 L674 286 L668 354 Q643 362 618 354 Z"/>
+      <path d="M654 292 L671 290 L666 352 Q658 355 650 356 Z" fill="#e1dbcc"/>
+      <ellipse cx="643" cy="286" rx="31" ry="8" fill="#472916" stroke="#161210" stroke-width="2.5"/>
+      <ellipse cx="643" cy="287" rx="23" ry="4.5" fill="#633c23"/>
+    </g>
+
+    <!-- Arm & Paw holding mug -->
+    <path class="d" d="M558 402 C564 362 576 330 598 310 C606 302 620 306 620 316 C620 323 612 328 606 330 C616 332 620 342 612 348 C602 356 594 374 592 402 Z"/>
+  </g>
+
+  <!-- Foreground Flames (Panel 2) -->
+  <path class="f1" d="M402 402 L402 308 C418 338 430 342 440 308 C452 342 470 356 486 332 C500 366 524 382 548 366 L566 402 Z"/>
+  <path class="f2" d="M404 402 L404 342 C422 364 434 366 444 340 C458 368 476 376 492 356 C508 384 528 390 546 382 L556 402 Z"/>
+  <path class="f3" d="M408 402 L408 370 C426 386 442 384 454 368 C470 388 488 390 504 380 L526 402 Z"/>
+
+  <path class="f1" d="M686 402 C704 370 718 352 726 328 C738 354 754 338 766 296 C776 328 784 328 792 308 L792 402 Z"/>
+  <path class="f2" d="M704 402 C718 380 728 366 736 350 C746 372 762 358 772 328 C780 352 786 350 792 338 L792 402 Z"/>
+  <path class="f3" d="M724 402 C736 386 746 378 754 366 C764 382 776 374 792 362 L792 402 Z"/>
+
+  <!-- Speech Bubble -->
+  <g>
+    <path d="M604 48 C604 28 776 28 776 48 C782 64 782 86 774 100 C766 116 668 118 630 110 L592 142 L612 104 C600 90 600 64 604 48 Z" fill="#fff" stroke="#161210" stroke-width="2.8" stroke-linejoin="round"/>
+    <text x="690" y="81" font-size="26" class="t">This is fine.</text>
+  </g>
+</g>
+<rect x="406" y="12" width="382" height="386" fill="none" stroke="#161210" stroke-width="3.2"/>
+</svg>

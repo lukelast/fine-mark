@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 806 400" width="806" height="400">
+<defs>
+ <clipPath id="a"><path d="M3 3h395v394H3z"/></clipPath><clipPath id="b"><path d="M408 3h395v394H408z"/></clipPath>
+ <g id="fire" stroke="#a54422" stroke-width="3" stroke-linejoin="round"><path fill="#f36b2b" d="M0 0Q-18-35-4-70q2 24 15 23-17-42 9-82-7 39 15 47-1-28 17-54-4 36 14 58 13 18 12 48L80 0Z"/><path fill="#ffcd50" stroke="none" d="M18 0q-7-29 7-54 0 23 10 25-2-21 16-41-3 27 9 40Q70-17 66 0Z"/></g>
+ <g id="dog" stroke="#603923" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- chair and the small dog's yellow body -->
+  <path fill="#9b5836" d="M-47 104q-12-21-11-49 1-11 12-10l13 52 26 30-4 14-38-10Z"/>
+  <path fill="#e6a33e" d="M-37 72q12-21 34-19 29-3 42 14l8 53-82 1Z"/>
+  <path fill="#f6c766" d="M-20 83q1-18 10-24 16 23 28 15l8 46-57 1Z" stroke="none"/>
+  <!-- drooping ears, muzzle, and irregular head silhouette -->
+  <path fill="#9a592f" d="M-35 10q-22-6-28 16-4 16 5 27 8 8 19 0l13-30ZM31 8q18-8 26 5 6 12-3 31-6 12-19 5L24 20Z"/>
+  <path fill="#f2b958" d="M-36-7q5-19 23-22 20-4 34 3 20 8 22 27l-3 32q-3 19-20 28-18 9-35 1-19-8-25-27l-3-18q-3-13 7-24Z"/>
+  <path fill="#f7cb70" stroke="none" d="M-21 22q18 7 39-1 13 7 13 20-6 16-26 21-21 3-33-12-5-15 7-28Z"/>
+  <!-- small tilted brown hat -->
+  <path fill="#8d502e" d="M-30-25q6-5 21-7l-2-17q0-9 9-11 16-2 25 5l1 20q13 1 17 5-24 12-71 5Z"/>
+  <path fill="#b16b39" d="M-11-36q16 5 35 1l-1 8q-19 5-35-1Z" stroke="none"/>
+  <!-- wide white eyes with tiny pupils -->
+  <ellipse cx="-12" cy="4" rx="8" ry="11" fill="#fff"/><ellipse cx="14" cy="3" rx="8" ry="11" fill="#fff"/>
+  <circle cx="-9" cy="6" r="2.4" fill="#453029" stroke="none"/><circle cx="16" cy="6" r="2.4" fill="#453029" stroke="none"/>
+  <path fill="#7b432b" d="M-3 25q3-4 9-3 6 1 5 7-3 6-8 5-7-2-6-9Z"/>
+  <path fill="none" d="M4 34q-1 10 4 13m0 0q8 2 14-3"/>
+ </g>
+</defs>
+<!-- the thin dark gutter and both pale, square cartoon panels -->
+<path fill="#5d3b29" d="M0 0h806v400H0z"/>
+<path fill="#f9e8bb" d="M3 3h395v394H3zm405 0h395v394H408z"/>
+<g clip-path="url(#a)">
+ <path d="M3 284q193-12 395-2v115H3Z" fill="#efd5a0" stroke="#bb8b5f" stroke-width="3"/>
+ <path d="M78 3v281M335 3v278" stroke="#d5b17c" stroke-width="3" fill="none"/>
+ <use href="#fire" transform="translate(8 285) scale(1.1 1.5)"/><use href="#fire" transform="translate(59 309) scale(.78 1.18)"/>
+ <use href="#fire" transform="translate(310 292) scale(1.18 1.55)"/><use href="#fire" transform="translate(367 305) scale(.85 1.25)"/>
+ <use href="#fire" transform="translate(132 320) scale(.57 .75)"/>
+ <!-- the dog is seated behind a dark wooden table -->
+ <use href="#dog" transform="translate(205 204)"/>
+ <path fill="#9b5c3b" stroke="#603923" stroke-width="3.5" d="M64 297q132-5 275 0l8 22q-147 3-288 0Z"/>
+ <path fill="#75442f" stroke="#603923" stroke-width="3" d="M75 319h19l-6 78H72Zm246 0h18l5 78h-18Z"/>
+ <path fill="#f4f0dd" stroke="#603923" stroke-width="3" d="M235 267h32l-3 31q-13 8-25-1Z"/>
+ <path fill="none" stroke="#603923" stroke-width="3" d="M266 273q19-6 17 8-1 11-18 10"/>
+ <path fill="#f2b958" stroke="#603923" stroke-width="3" d="M180 280q9-4 16 0l7 17h-24l-6-10q-1-5 7-7Zm39-2q12-2 17 4l6 15h-25l-6-12q-1-6 8-7Z"/>
+ <path fill="#fffdf2" stroke="#603923" stroke-width="3.1" d="M135 22q76-14 170 2 22 6 24 27 1 24-17 37-15 9-47 9l-28 27-1-27q-59 2-93-9-21-7-22-30-1-26 14-36Z"/>
+ <text x="151" y="65" font-family="Comic Sans MS,Chalkboard SE,sans-serif" font-size="26" fill="#2e2923">This is fine.</text>
+</g>
+<g clip-path="url(#b)">
+ <path d="M408 284q193-12 395-2v115H408Z" fill="#efd5a0" stroke="#bb8b5f" stroke-width="3"/>
+ <path d="M480 3v281M740 3v278" stroke="#d5b17c" stroke-width="3" fill="none"/>
+ <use href="#fire" transform="translate(412 293) scale(1.05 1.45)"/><use href="#fire" transform="translate(455 313) scale(.83 1.18)"/>
+ <use href="#fire" transform="translate(695 305) scale(1.12 1.52)"/><use href="#fire" transform="translate(754 310) scale(.83 1.2)"/>
+ <use href="#fire" transform="translate(535 325) scale(.58 .72)"/>
+ <use href="#dog" transform="translate(607 204)"/>
+ <path fill="#9b5c3b" stroke="#603923" stroke-width="3.5" d="M470 297q132-5 275 0l8 22q-147 3-288 0Z"/>
+ <path fill="#75442f" stroke="#603923" stroke-width="3" d="M481 319h19l-6 78h-16Zm246 0h18l5 78h-18Z"/>
+ <path fill="#f4f0dd" stroke="#603923" stroke-width="3" d="M637 267h32l-3 31q-13 8-25-1Z"/>
+ <path fill="none" stroke="#603923" stroke-width="3" d="M668 273q19-6 17 8-1 11-18 10"/>
+ <path fill="#f2b958" stroke="#603923" stroke-width="3" d="M582 280q9-4 16 0l7 17h-24l-6-10q-1-5 7-7Zm39-2q12-2 17 4l6 15h-25l-6-12q-1-6 8-7Z"/>
+ <path fill="#fffdf2" stroke="#603923" stroke-width="3.1" d="M492 19q92-13 238-1 31 3 41 23 10 17 1 43-7 22-36 29-39 9-87 7l-37 23 2-25q-65 1-114-9-25-5-31-25-10-34 0-51 6-10 23-14Z"/>
+ <text font-family="Comic Sans MS,Chalkboard SE,sans-serif" font-size="20" fill="#2e2923"><tspan x="495" y="51">I'm okay with the</tspan><tspan x="495" y="78">events that are</tspan><tspan x="495" y="105">unfolding currently.</tspan></text>
+</g>
+<path d="M2 2h396v396H2zM408 2h396v396H408z" fill="none" stroke="#603923" stroke-width="3"/>
+</svg>

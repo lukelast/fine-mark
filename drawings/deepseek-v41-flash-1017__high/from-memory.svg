@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1000 500" width="1000" height="500">
+<defs>
+<path id="f" d="M-30,2C-32,-13 -21,-17 -23,-33C-17,-25 -9,-29 -11,-49C-5,-39 1,-41 3,-65C7,-45 13,-43 17,-59C19,-37 27,-33 25,-19C33,-21 33,-5 27,2Z"/>
+<linearGradient id="fa" x1="0" y1="1" x2="0" y2="0">
+<stop offset="0" stop-color="#ffe98a"/><stop offset=".5" stop-color="#fba01c"/><stop offset="1" stop-color="#e2450d"/>
+</linearGradient>
+<linearGradient id="fb" x1="0" y1="1" x2="0" y2="0">
+<stop offset="0" stop-color="#fff3a8"/><stop offset=".45" stop-color="#f9a11b"/><stop offset="1" stop-color="#c92c07"/>
+</linearGradient>
+<linearGradient id="ga" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#f6a12a" stop-opacity="0"/><stop offset="1" stop-color="#f6a12a" stop-opacity=".45"/>
+</linearGradient>
+<linearGradient id="gb" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#841804"/><stop offset=".5" stop-color="#d9450f"/><stop offset="1" stop-color="#f8a51f"/>
+</linearGradient>
+
+<g id="body" stroke="#1a1a1a" stroke-width="5" stroke-linejoin="round">
+<path d="M-62,304C-80,332 -84,368 -80,412L80,412C84,368 80,332 62,304C36,290 -36,290 -62,304Z" fill="#f4eee3"/>
+<ellipse cx="-61" cy="180" rx="16" ry="35" transform="rotate(-30 -61 180)" fill="#2e2b29"/>
+<ellipse cx="61" cy="180" rx="16" ry="35" transform="rotate(30 61 180)" fill="#2e2b29"/>
+<ellipse cx="0" cy="240" rx="67" ry="61" fill="#f4eee3"/>
+</g>
+
+<g id="faceA">
+<ellipse cx="-25" cy="232" rx="17" ry="18" fill="#fff" stroke="#1a1a1a" stroke-width="4"/>
+<ellipse cx="25" cy="232" rx="17" ry="18" fill="#fff" stroke="#1a1a1a" stroke-width="4"/>
+<circle cx="-24" cy="234" r="6.5" fill="#1a1a1a"/>
+<circle cx="26" cy="234" r="6.5" fill="#1a1a1a"/>
+<ellipse cx="0" cy="284" rx="44" ry="30" fill="#fbf6ec" stroke="#1a1a1a" stroke-width="4.5"/>
+<path d="M-14,268C-14,259 14,259 14,268C14,278 6,284 0,284C-6,284 -14,278 -14,268Z" fill="#1a1a1a" stroke="#1a1a1a" stroke-width="3"/>
+<path d="M0,284V293" fill="none" stroke="#1a1a1a" stroke-width="4" stroke-linecap="round"/>
+<path d="M-16,293C-10,303 10,303 16,293" fill="none" stroke="#1a1a1a" stroke-width="4" stroke-linecap="round"/>
+</g>
+
+<g id="faceB">
+<path d="M-42,240C-34,216 -16,216 -8,240M8,240C16,216 34,216 42,240" fill="none" stroke="#1a1a1a" stroke-width="6" stroke-linecap="round"/>
+<path d="M-46,262C-30,276 30,276 46,262C46,300 26,316 0,316C-26,316 -46,300 -46,262Z" fill="#2b1110" stroke="#1a1a1a" stroke-width="4.5" stroke-linejoin="round"/>
+<path d="M-24,310C-12,324 12,324 24,310C12,302 -12,302 -24,310Z" fill="#cf5a52"/>
+<path d="M-13,250C-13,241 13,241 13,250C13,260 6,266 0,266C-6,266 -13,260 -13,250Z" fill="#1a1a1a" stroke="#1a1a1a" stroke-width="3"/>
+</g>
+
+<g id="tbl" stroke="#1a1a1a" stroke-width="5" stroke-linejoin="round">
+<rect x="134" y="404" width="22" height="96" fill="#a97f4b"/>
+<rect x="344" y="404" width="22" height="96" fill="#a97f4b"/>
+<path d="M106,378L394,378L394,392L106,392Z" fill="#dcb37c"/>
+<path d="M106,392L394,392L394,406L106,406Z" fill="#c39a63"/>
+</g>
+
+<g id="paw" stroke="#1a1a1a" stroke-width="4" stroke-linejoin="round">
+<path d="M74,346C89,342 101,353 102,367C103,382 92,394 78,392C64,390 59,376 61,364Z" fill="#f4eee3"/>
+<path d="M72,359C80,357 88,361 90,369M70,371C78,369 86,373 88,381" fill="none" stroke-width="3" stroke-linecap="round"/>
+<path d="M147,350C168,350 168,380 147,380" fill="none" stroke-width="5"/>
+<rect x="100" y="332" width="56" height="50" rx="5" fill="#fff"/>
+<ellipse cx="128" cy="332" rx="28" ry="7" fill="#fff"/>
+<ellipse cx="128" cy="332" rx="21" ry="4.5" fill="#4a372b" stroke="none"/>
+</g>
+</defs>
+
+<rect width="1000" height="500" fill="#fff"/>
+
+<!-- ===================== PANEL 1 ===================== -->
+<g>
+<rect width="500" height="500" fill="#ece2cf"/>
+<rect y="250" width="500" height="250" fill="url(#ga)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(4,404) rotate(20) scale(3.2)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(496,404) rotate(-20) scale(3.2)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(40,392) rotate(13) scale(2.1)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(460,392) rotate(-13) scale(2.1)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(2,340) rotate(22) scale(1.5)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(498,340) rotate(-22) scale(1.5)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(84,386) rotate(7) scale(1.15)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(416,386) rotate(-7) scale(1.15)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(132,380) rotate(-4) scale(0.85)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(368,380) rotate(4) scale(0.85)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(186,378) rotate(4) scale(0.7)"/>
+<use xlink:href="#f" fill="url(#fa)" transform="translate(314,378) rotate(-4) scale(0.7)"/>
+
+<g transform="translate(250,0)">
+<use xlink:href="#tbl"/>
+<use xlink:href="#body"/>
+
+<use xlink:href="#faceA"/>
+<use xlink:href="#paw"/>
+</g>
+
+<text x="26" y="470" font-family="'Comic Sans MS',Chalkboard,cursive" font-size="40" fill="#fff" stroke="#1a1a1a" stroke-width="6" paint-order="stroke fill" stroke-linejoin="round">This is fine.</text>
+</g>
+
+<!-- ===================== PANEL 2 ===================== -->
+<g transform="translate(500,0)">
+<rect width="500" height="500" fill="url(#gb)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(6,500) rotate(16) scale(2.6)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(68,500) rotate(-6) scale(2.8)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(130,500) rotate(8) scale(2.5)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(192,500) rotate(-10) scale(2.9)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(254,500) rotate(5) scale(2.6)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(316,500) rotate(-4) scale(2.8)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(378,500) rotate(9) scale(2.5)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(440,500) rotate(-8) scale(2.9)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(494,500) rotate(-16) scale(2.6)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(34,414) rotate(12) scale(1.7)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(98,414) rotate(-6) scale(1.9)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(162,414) rotate(8) scale(1.6)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(226,414) rotate(-4) scale(2.0)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(290,414) rotate(6) scale(1.7)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(354,414) rotate(-8) scale(1.9)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(418,414) rotate(5) scale(1.6)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(480,414) rotate(-12) scale(1.8)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(14,322) rotate(14) scale(1.35)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(76,322) rotate(-5) scale(1.5)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(138,322) rotate(7) scale(1.25)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(200,322) rotate(-4) scale(1.55)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(262,322) rotate(6) scale(1.35)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(324,322) rotate(-7) scale(1.5)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(386,322) rotate(4) scale(1.25)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(448,322) rotate(-6) scale(1.55)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(494,322) rotate(-14) scale(1.35)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(40,234) rotate(10) scale(1.1)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(104,234) rotate(-5) scale(1.2)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(168,234) rotate(4) scale(1.0)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(232,234) rotate(-3) scale(1.25)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(296,234) rotate(6) scale(1.05)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(360,234) rotate(-4) scale(1.2)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(424,234) rotate(3) scale(1.0)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(486,234) rotate(-10) scale(1.1)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(20,152) rotate(8) scale(0.85)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(84,152) rotate(-4) scale(0.95)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(148,152) rotate(3) scale(0.8)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(212,152) rotate(-3) scale(0.9)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(276,152) rotate(5) scale(0.85)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(340,152) rotate(-3) scale(0.95)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(404,152) rotate(2) scale(0.8)"/>
+<use xlink:href="#f" fill="url(#fb)" transform="translate(468,152) rotate(-8) scale(0.9)"/>
+
+<g transform="translate(250,0)">
+<use xlink:href="#tbl"/>
+<use xlink:href="#body"/>
+
+<use xlink:href="#faceB"/>
+<use xlink:href="#paw"/>
+</g>
+
+<text font-family="'Comic Sans MS',Chalkboard,cursive" font-size="26" fill="#fff" stroke="#1a1a1a" stroke-width="5" paint-order="stroke fill" stroke-linejoin="round">
+<tspan x="20" y="404">I'm okay with the</tspan>
+<tspan x="20" y="434">events that are</tspan>
+<tspan x="20" y="464">unfolding currently.</tspan>
+</text>
+</g>
+
+<rect x="4" y="4" width="992" height="492" fill="none" stroke="#1a1a1a" stroke-width="8"/>
+<line x1="500" y1="0" x2="500" y2="500" stroke="#1a1a1a" stroke-width="8"/>
+</svg>

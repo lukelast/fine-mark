@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="400" viewBox="0 0 900 400">
+<style>text{font-family:Arial,Helvetica,sans-serif}.b{stroke:#2b1a10;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}</style>
+<defs>
+<path id="f" d="M0 0c-14-16-10-30 0-52 10 22 14 36 0 52z"/>
+<clipPath id="c1"><rect x="6" y="6" width="432" height="388"/></clipPath>
+<clipPath id="c2"><rect x="462" y="6" width="432" height="388"/></clipPath>
+</defs>
+<rect width="900" height="400" fill="#fff"/>
+<!-- PANEL 1 -->
+<g clip-path="url(#c1)">
+<rect x="6" y="6" width="432" height="388" fill="#f6c177"/>
+<rect x="6" y="250" width="432" height="144" fill="#b96a32"/>
+<path d="M6 252h432M6 300h432M6 348h432M110 252v142M270 252v142" stroke="#8a4a20" stroke-width="3" fill="none" opacity=".6"/>
+<!-- back flames -->
+<path fill="#d8261c" d="M6 260c20-70 10-90 35-150 8 35 20 45 28 20 10-30 5-80 28-115 12 45 28 55 35 90 18-35 8-75 30-105 14 40 32 50 30 95 20-30 14-70 34-100 10 42 30 48 34 88 16-28 10-65 32-92 12 38 26 52 26 92 14-22 12-55 30-75 8 35 22 45 24 70 14-18 16-40 30-55v237z"/>
+<path fill="#f97316" d="M6 265c25-45 15-65 38-105 10 25 22 30 30 8 12-25 8-55 30-80 13 30 28 38 33 70 18-25 12-55 32-80 14 28 28 36 29 68 18-22 15-50 34-72 11 30 28 34 33 64 16-20 12-48 33-68 12 26 24 36 25 62 15-18 14-42 31-58 7 28 20 34 23 55 13-14 15-32 29-42v178z"/>
+<path fill="#fbbf24" d="M6 268c30-30 22-45 45-70 10 18 22 20 30 2 11-18 10-35 30-52 13 20 26 25 30 48 17-16 14-35 32-50 13 18 26 23 28 45 17-14 16-32 33-46 11 20 26 22 31 42 15-12 13-30 31-42 11 17 22 24 24 40 14-11 14-27 29-38 7 20 18 24 22 38 12-9 15-20 27-28v111z"/>
+<use href="#f" fill="#fef08a" transform="translate(70 255) scale(1.4)"/><use href="#f" fill="#fef08a" transform="translate(200 250) scale(1.8)"/><use href="#f" fill="#fef08a" transform="translate(340 255) scale(1.3)"/>
+<!-- chair -->
+<path class="b" fill="#7c4a21" d="M118 205h78v95h-14v-78h-50v78h-14z"/>
+<!-- dog body -->
+<path class="b" fill="#e9c07a" d="M130 195c0-35 18-55 42-55s42 20 42 55l8 65c2 22-12 35-28 35h-44c-16 0-30-13-28-35z"/>
+<path class="b" fill="#c98a3d" d="M132 150c-14 5-20 28-12 48 5 12 18 14 24 4 6-16 2-42-12-52zM212 150c14 5 20 28 12 48-5 12-18 14-24 4-6-16-2-42 12-52z"/>
+<!-- head -->
+<ellipse class="b" cx="172" cy="128" rx="52" ry="46" fill="#f0cd8a"/>
+<ellipse class="b" cx="190" cy="148" rx="34" ry="22" fill="#f7ddab"/>
+<circle cx="148" cy="120" r="5" fill="#2b1a10"/><circle cx="190" cy="120" r="5" fill="#2b1a10"/>
+<path d="M146 116l2-2M188 116l2-2" stroke="#fff" stroke-width="2"/>
+<ellipse cx="218" cy="142" rx="10" ry="7" fill="#2b1a10"/>
+<path d="M218 149c0 10-8 16-20 16" fill="none" stroke="#2b1a10" stroke-width="3" stroke-linecap="round"/>
+<path d="M175 108c8-4 16-4 22 0M138 108c6-3 12-3 18 0" fill="none" stroke="#2b1a10" stroke-width="2.5" stroke-linecap="round"/>
+<!-- hat -->
+<path class="b" fill="#6b4423" d="M132 92c2-24 18-38 40-38s38 14 40 38z"/>
+<ellipse class="b" cx="172" cy="93" rx="52" ry="9" fill="#7c4a21"/>
+<!-- arm to table -->
+<path class="b" fill="#e9c07a" d="M205 225c25 2 38 10 48 22 6 8-2 16-12 14-18-3-32-8-42-18z"/>
+<!-- table -->
+<path class="b" fill="#8a5a2b" d="M82 262h280l-18 22H100z"/>
+<path class="b" fill="#6b4423" d="M115 284h18v82h-18zM315 284h18v82h-18zM105 330h238v12H105z"/>
+<!-- mug -->
+<path class="b" fill="#fff" d="M252 230h34v28h-34z"/><path d="M286 236c12-2 16 16 0 18" fill="none" stroke="#2b1a10" stroke-width="3"/><ellipse cx="269" cy="231" rx="17" ry="4" fill="#6b4423"/>
+<path d="M262 218c-4-6 4-8 0-14M276 218c-4-6 4-8 0-14" fill="none" stroke="#999" stroke-width="2" stroke-linecap="round"/>
+<!-- speech -->
+<g><ellipse cx="330" cy="62" rx="92" ry="38" fill="#fff" stroke="#2b1a10" stroke-width="3"/><path d="M275 92l-18 22 32-12" fill="#fff" stroke="#2b1a10" stroke-width="3" stroke-linejoin="round"/><text x="330" y="70" text-anchor="middle" font-size="26" font-weight="700" fill="#111">This is fine.</text></g>
+</g>
+<rect x="6" y="6" width="432" height="388" fill="none" stroke="#111" stroke-width="6"/>
+<!-- PANEL 2 -->
+<g clip-path="url(#c2)">
+<rect x="462" y="6" width="432" height="388" fill="#f6c177"/>
+<path fill="#d8261c" d="M462 394V190c25-55 15-80 40-135 10 30 24 38 34 12 12-28 6-70 32-100 13 38 30 48 34 82 20-30 12-68 36-98 15 35 34 44 32 84 20-26 16-62 38-90 11 36 30 44 34 78 17-24 12-58 34-82 12 32 26 44 26 78 15-20 13-48 32-66 8 30 22 40 24 62 13-16 16-35 28-48v427z"/>
+<path fill="#f97316" d="M462 394V230c28-38 20-55 44-88 11 20 24 24 32 4 12-20 10-45 32-66 14 24 28 30 33 58 18-20 14-44 34-64 14 22 28 28 30 54 18-17 16-40 36-58 12 24 28 27 34 50 16-15 14-38 33-52 12 20 24 28 25 48 15-14 15-33 31-46 7 22 20 27 23 44 13-11 16-25 29-34v314z"/>
+<path fill="#fbbf24" d="M462 394v-95c32-22 26-35 48-52 10 13 22 14 30 0 11-13 11-26 30-38 13 14 26 18 30 35 17-11 15-26 33-36 13 13 26 16 28 32 17-10 17-24 35-34 11 14 26 16 31 30 15-8 14-22 32-30 11 12 22 17 24 29 14-8 15-20 30-27 7 14 18 18 22 28 12-6 16-14 28-20v178z"/>
+<!-- melting dog close-up -->
+<path class="b" fill="#e9c07a" d="M560 330c10-55 5-90 22-135 12-32 42-58 96-58s84 26 96 58c17 45 12 80 22 135 4 35-18 58-45 58H605c-27 0-49-23-45-58z"/>
+<path class="b" fill="#c98a3d" d="M575 170c-20 8-28 45-16 75 7 18 26 20 34 5 8-24 2-65-18-80zM785 170c20 8 28 45 16 75-7 18-26 20-34 5-8-24-2-65 18-80z"/>
+<!-- face with melt drips -->
+<path class="b" fill="#f0cd8a" d="M678 82c58 0 92 42 92 98 0 28-8 48-18 66-6 28-4 52-14 72-6 12-20 10-24-2-5-16-3-38-10-55-5-12-20-12-25 0-6 15-4 34-9 48-4 12-20 12-24 0-5-16-3-42-10-58-5-12-20-10-24 2-6 16-4 36-12 50-20-14-34-38-38-62-14-16-22-38-22-61 0-56 34-98 92-98z"/>
+<!-- hat -->
+<path class="b" fill="#6b4423" d="M598 78c3-34 32-55 80-55s77 21 80 55z"/>
+<ellipse class="b" cx="678" cy="79" rx="102" ry="13" fill="#7c4a21"/>
+<!-- snout -->
+<ellipse class="b" cx="715" cy="200" rx="58" ry="38" fill="#f7ddab"/>
+<ellipse cx="760" cy="188" rx="16" ry="11" fill="#2b1a10"/>
+<path d="M760 199c0 16-12 26-32 27-14 1-24-4-32-12" fill="none" stroke="#2b1a10" stroke-width="4" stroke-linecap="round"/>
+<!-- eyes droopy -->
+<path d="M600 155c14-10 32-10 44 0" fill="none" stroke="#2b1a10" stroke-width="4" stroke-linecap="round"/><circle cx="622" cy="168" r="7" fill="#2b1a10"/>
+<path d="M695 155c14-10 32-10 44 0" fill="none" stroke="#2b1a10" stroke-width="4" stroke-linecap="round"/><circle cx="717" cy="168" r="7" fill="#2b1a10"/>
+<path d="M615 145c-3 18 2 30-3 45M725 145c-3 18 2 30-3 45" fill="none" stroke="#d9a85c" stroke-width="4" stroke-linecap="round"/>
+<!-- melt streams on cheeks -->
+<path d="M580 240c8 22-4 38 6 58M770 235c8 24-4 40 6 60M640 300c6 18-3 30 5 45" fill="none" stroke="#c98a3d" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+<!-- smoke -->
+<path d="M540 45c-14-14 12-20 2-34M830 55c-14-14 12-20 2-34" fill="none" stroke="#777" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+</g>
+<rect x="462" y="6" width="432" height="388" fill="none" stroke="#111" stroke-width="6"/>
+</svg>

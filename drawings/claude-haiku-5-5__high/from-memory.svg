@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 300" width="620" height="300">
+<title>This Is Fine</title>
+<defs>
+<g id="f"><path d="M0 0C-14-14-12-34 0-56C12-34 14-14 0 0Z" fill="#f2671f"/><path d="M0 0C-6-7-5-16 0-27C5-16 6-7 0 0Z" fill="#ffd43b"/></g>
+<g id="s">
+<rect x="60" y="236" width="12" height="60" fill="#6b3d1b"/>
+<rect x="228" y="236" width="12" height="60" fill="#6b3d1b"/>
+<ellipse cx="98" cy="112" rx="18" ry="30" transform="rotate(20 98 112)" fill="#5a3418"/>
+<ellipse cx="202" cy="112" rx="18" ry="30" transform="rotate(-20 202 112)" fill="#5a3418"/>
+<path d="M100 170Q150 150 200 170L212 236H88Z" fill="#b5443a" stroke="#2a1608" stroke-width="3"/>
+<ellipse cx="150" cy="122" rx="56" ry="54" fill="#e9a35c" stroke="#2a1608" stroke-width="3"/>
+<circle cx="128" cy="116" r="4.5" fill="#111"/>
+<circle cx="172" cy="116" r="4.5" fill="#111"/>
+<path d="M116 102Q128 94 140 102M160 102Q172 94 184 102" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/>
+<ellipse cx="150" cy="136" rx="8" ry="6" fill="#111"/>
+<path d="M136 153Q150 160 164 153" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/>
+<path d="M200 88Q207 100 200 108Q193 100 200 88Z" fill="#8fd3f4" stroke="#2a1608" stroke-width="1.5"/>
+<rect x="40" y="226" width="220" height="12" fill="#8a5428" stroke="#2a1608" stroke-width="2"/>
+<ellipse cx="118" cy="226" rx="15" ry="9" fill="#e9a35c" stroke="#2a1608" stroke-width="2.5"/>
+<ellipse cx="182" cy="226" rx="15" ry="9" fill="#e9a35c" stroke="#2a1608" stroke-width="2.5"/>
+<rect x="206" y="198" width="22" height="28" rx="3" fill="#f7f4ec" stroke="#2a1608" stroke-width="2"/>
+<path d="M228 206h5a6 6 0 0 1 0 12h-5" fill="none" stroke="#2a1608" stroke-width="2.5"/>
+<rect x="14" y="14" width="182" height="44" rx="22" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<path d="M96 55L104 80L124 55Z" fill="#fff"/>
+<path d="M96 58L104 80L124 58" fill="none" stroke="#111" stroke-width="2.5"/>
+<text x="105" y="43" text-anchor="middle" font-family="Comic Sans MS,Arial,sans-serif" font-size="22" font-weight="bold">This is fine</text>
+</g>
+</defs>
+<svg width="300" height="300" viewBox="0 0 300 300">
+<rect x="1.5" y="1.5" width="297" height="297" fill="#f1e2b0" stroke="#111" stroke-width="3"/>
+<use href="#f" transform="translate(258 70) scale(.9)"/>
+<use href="#f" transform="translate(280 80) scale(.7)"/>
+<use href="#s"/>
+</svg>
+<svg x="320" width="300" height="300" viewBox="0 0 300 300">
+<rect x="1.5" y="1.5" width="297" height="297" fill="#d9542a" stroke="#111" stroke-width="3"/>
+<use href="#f" x="-4" y="60"/>
+<use href="#f" x="20" y="60"/>
+<use href="#f" x="44" y="60"/>
+<use href="#f" x="68" y="60"/>
+<use href="#f" x="92" y="60"/>
+<use href="#f" x="116" y="60"/>
+<use href="#f" x="140" y="60"/>
+<use href="#f" x="164" y="60"/>
+<use href="#f" x="188" y="60"/>
+<use href="#f" x="212" y="60"/>
+<use href="#f" x="236" y="60"/>
+<use href="#f" x="260" y="60"/>
+<use href="#f" x="284" y="60"/>
+<use href="#f" x="6" y="120"/>
+<use href="#f" x="30" y="120"/>
+<use href="#f" x="54" y="120"/>
+<use href="#f" x="78" y="120"/>
+<use href="#f" x="102" y="120"/>
+<use href="#f" x="126" y="120"/>
+<use href="#f" x="150" y="120"/>
+<use href="#f" x="174" y="120"/>
+<use href="#f" x="198" y="120"/>
+<use href="#f" x="222" y="120"/>
+<use href="#f" x="246" y="120"/>
+<use href="#f" x="270" y="120"/>
+<use href="#f" transform="translate(6 200) scale(.8)"/>
+<use href="#f" transform="translate(290 200) scale(.8)"/>
+<use href="#f" transform="translate(290 150) scale(.8)"/>
+<use href="#s"/>
+</svg>
+</svg>

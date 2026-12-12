@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="306" viewBox="0 0 600 306">
+<defs>
+ <linearGradient id="flame" x2="0" y2="1"><stop stop-color="#fff56a"/><stop offset=".55" stop-color="#ffc52d"/><stop offset="1" stop-color="#f68b20"/></linearGradient>
+ <linearGradient id="dog" x2=".2" y2="1"><stop stop-color="#ffc44c"/><stop offset="1" stop-color="#ce7627"/></linearGradient>
+ <pattern id="speck" width="17" height="19" patternUnits="userSpaceOnUse"><circle cx="2" cy="5" r=".65" fill="#9b6227" opacity=".25"/><circle cx="12" cy="14" r=".55" fill="#fff4a0" opacity=".7"/><path d="M6 10l2-1" stroke="#875522" stroke-width=".5" opacity=".25"/></pattern>
+ <clipPath id="l"><rect x="19" y="22" width="277" height="268"/></clipPath><clipPath id="r"><rect x="304" y="22" width="278" height="268"/></clipPath>
+</defs>
+<rect width="600" height="306" fill="#faf8ed"/>
+<!-- two panels -->
+<g stroke="#17120f" stroke-width="2.8" stroke-linejoin="round">
+ <rect x="19" y="22" width="277" height="269" fill="#f8b932"/><rect x="304" y="22" width="278" height="269" fill="#f4a02e"/>
+</g>
+<g clip-path="url(#l)">
+ <rect x="20" y="22" width="277" height="268" fill="#f8c93f"/>
+ <!-- burning room -->
+ <path d="M20 192Q30 166 28 129Q45 149 40 182Q60 155 55 122Q79 151 62 188Q81 170 78 144Q96 168 81 198Q103 173 100 145Q119 173 100 209L118 190Q117 220 96 240L20 276Z" fill="url(#flame)" stroke="#e99419" stroke-width="1.8"/>
+ <path d="M20 242Q35 211 31 177Q47 193 44 218Q59 204 57 182Q72 205 58 232L73 219Q71 250 45 268Z" fill="#fff37a" stroke="#f3ac25" stroke-width="1.3"/>
+ <path d="M243 218Q256 180 252 141Q269 158 264 186Q280 163 278 130Q300 160 283 197Q298 179 298 160L302 249L253 277Z" fill="url(#flame)" stroke="#e88d1a" stroke-width="1.8"/>
+ <path d="M269 250Q283 218 281 192Q295 211 291 235L299 226L300 278Z" fill="#fff276" stroke="#e8a22a"/>
+ <rect x="63" y="84" width="72" height="59" fill="#a5a266" stroke="#1d1b14" stroke-width="3"/><rect x="68" y="89" width="61" height="50" fill="#b5b477"/>
+ <rect x="192" y="71" width="43" height="61" rx="2" fill="#8f8d59" stroke="#242118" stroke-width="3"/><rect x="197" y="76" width="33" height="49" fill="#a7a474" stroke="#322d1e"/>
+ <path d="M201 118l11-36m-5 38 14-39m-1 40 8-30" stroke="#5c5837" stroke-width="1.2"/>
+ <!-- table --> <path d="M230 188h67v7h-67z" fill="#b97836" stroke="#35251b" stroke-width="2"/><path d="M239 195l-4 52m47-52 4 52" stroke="#503223" stroke-width="4"/><path d="M207 211h90v9h-90z" fill="#dfa448" stroke="#392719" stroke-width="2"/>
+ <path d="M221 195h24v-17q-12 4-24 0z" fill="#cbd08a" stroke="#30271c" stroke-width="2"/><path d="M245 182q14-4 12 5q-2 6-12 3" fill="none" stroke="#30271c" stroke-width="2"/>
+ <!-- floor flames --> <path d="M23 266q14-27 8-48 19 18 9 38 19-12 20-31 15 19 1 42m173 10q-1-36 24-54-4 25 10 34 8-18 21-28 1 31-14 49" fill="#ffdb49" stroke="#e99b20" stroke-width="2"/>
+ <!-- dog body seated -->
+ <path d="M98 203q-1-30 17-52 21-20 42-1 19 18 17 57l-1 26q-18 16-57 7-22-6-18-37z" fill="url(#dog)" stroke="#211711" stroke-width="3"/>
+ <path d="M103 139q-6-24 11-34 20-12 34 4 14 15 2 37-10 19-29 13-16-5-18-20z" fill="url(#dog)" stroke="#201610" stroke-width="3"/>
+ <path d="M110 112q-19 9-15 35 2 13 10 17 10-4 11-24 1-18 12-26z" fill="#302217" stroke="#201610" stroke-width="2"/>
+ <path d="M141 132q12 0 18 12l8 14q-9 7-20 3l-11-10" fill="#e3a23d" stroke="#211711" stroke-width="2"/>
+ <ellipse cx="139" cy="159" rx="8" ry="10" fill="#fff" stroke="#241914" stroke-width="2.5"/><ellipse cx="139" cy="160" rx="4" ry="6" fill="#171411"/>
+ <ellipse cx="163" cy="150" rx="8" ry="11" fill="#fff" stroke="#241914" stroke-width="2.5"/><ellipse cx="164" cy="151" rx="4" ry="7" fill="#171411"/>
+ <path d="M170 157q15-7 24 1 2 8-9 12-13 4-19-4z" fill="#211915" stroke="#120f0c" stroke-width="1.5"/><circle cx="185" cy="160" r="1.5" fill="#eee"/>
+ <path d="M116 108q12-10 24-7 9 2 11 9-7 10-20 12-13 1-18-4z" fill="#d88b26" stroke="#201610" stroke-width="2"/><path d="M116 109q12-4 25-2" fill="none" stroke="#1e1711" stroke-width="5" stroke-linecap="round"/>
+ <path d="M109 185q-10 28 10 43m-1-26q0 19 15 28m7-20q-2 14 10 21" fill="none" stroke="#3b2418" stroke-width="2"/>
+ <!-- chair --> <path d="M105 220l-1 44m13-41 1 42m42-38 2 38m-9-44 3 43M105 223h48v10h-48z" fill="#9b5426" stroke="#281911" stroke-width="3"/>
+ <path d="M145 217q10-5 16 2 6 6 1 12-10 5-20-2z" fill="#eaa039" stroke="#241710" stroke-width="2"/><path d="M157 215q9-4 14 2 3 4-2 7l-13 2" fill="#f2ae40" stroke="#231810" stroke-width="2"/>
+ <path d="M20 22h277v30q-19-1-27 14-21 10-38-4-18 13-37 4-11 16-32 9-16-4-22-18-17 19-37 13-17-4-22-17-13 19-32 17-17-2-30-12z" fill="#bd9950" stroke="#241b12" stroke-width="3"/>
+ <path d="M21 49q32 10 64-7 19 22 47 6 20 20 47 4 19 18 43 4 25 13 48-3 15 13 27 7" fill="none" stroke="#221a12" stroke-width="2.5"/>
+ <path d="M31 31q23 8 38 1m16 12q20 7 42-2m27 6q18 4 36-7m19 17q22 5 37-6" fill="none" stroke="#826532" stroke-width="1.4"/>
+ <rect x="20" y="22" width="277" height="268" fill="url(#speck)" opacity=".6"/>
+</g>
+<!-- right panel -->
+<g clip-path="url(#r)">
+ <rect x="304" y="22" width="278" height="268" fill="#f7aa3d"/>
+ <path d="M304 177q15-28 10-56 17 20 12 40 17-17 15-46 21 26 8 57 20-21 17-43 20 28 1 53l19-21q2 26-21 48l-64 65z" fill="url(#flame)" stroke="#e18e1b" stroke-width="2"/>
+ <path d="M484 193q20-32 17-68 19 22 12 44 18-21 16-55 24 30 8 65 18-20 20-38 14 31-6 58l18-18q0 33-30 53z" fill="url(#flame)" stroke="#e18e1b" stroke-width="2"/>
+ <path d="M304 22h278v73q-17 5-26-8-16 13-31 4-14 14-34 4-21 14-36-3-22 9-33-10-22 5-35-11-21 8-37-8-22 7-46-6z" fill="#b48f86" stroke="#281c18" stroke-width="2.8"/>
+ <path d="M307 31q24 7 42-2m-32 20q16 3 31-3m-26 18q19 7 37-3m206-39q-3 20 17 24m-12 13q17 7 35 2m-22 18q18 4 33-2" fill="none" stroke="#604d43" stroke-width="1.5"/>
+ <!-- dog close-up -->
+ <path d="M329 222q-6-37 7-62 18-31 56-31 43 0 61 36 17 35 5 81-8 31-42 47h-71q-25-22-16-71z" fill="url(#dog)" stroke="#211711" stroke-width="3"/>
+ <path d="M349 112q-8-20 5-31 14-12 29-2 12 8 7 25-7 18-24 17-12 0-17-9z" fill="#e9a033" stroke="#211711" stroke-width="2.5"/>
+ <path d="M345 134q-28 10-30 45-3 34 17 48 22 0 31-30 8-27 26-43z" fill="#302218" stroke="#211711" stroke-width="2.5"/>
+ <path d="M352 115q17-8 35-1 13 5 16 13-11 17-32 17-23 0-31-12z" fill="#d98b2a" stroke="#211711" stroke-width="2.5"/><path d="M348 119q17-13 39-7" fill="none" stroke="#211711" stroke-width="7" stroke-linecap="round"/>
+ <ellipse cx="384" cy="177" rx="23" ry="25" fill="#fff" stroke="#211711" stroke-width="3"/><ellipse cx="384" cy="179" rx="13" ry="17" fill="#171512"/>
+ <ellipse cx="425" cy="169" rx="19" ry="22" fill="#fff" stroke="#211711" stroke-width="3"/><ellipse cx="425" cy="171" rx="12" ry="15" fill="#171512"/>
+ <path d="M452 170q23-14 43-1 9 10-2 24-14 14-37 10-14-2-18-14z" fill="#211915" stroke="#17120e" stroke-width="2"/><circle cx="485" cy="174" r="2" fill="#fff"/>
+ <path d="M397 197q24 16 52 1-4 28-25 36-22-4-27-37z" fill="#291a14" stroke="#17120e" stroke-width="2.5"/><path d="M400 203q15 14 37 7l-4 14q-19 8-29-5z" fill="#e95e45" stroke="#211510" stroke-width="1.5"/><path d="M415 207q9 8 18 5l-2 8q-9 4-15-4z" fill="#faf1db"/>
+ <path d="M345 210q-17 42 3 79m14-61q-1 36 13 55m4-46q1 32 18 48" fill="none" stroke="#412718" stroke-width="2.5"/>
+ <!-- small table --> <path d="M524 230q18 8 43 1v39q-20 9-42 0z" fill="#d9bd79" stroke="#261c15" stroke-width="2.5"/><path d="M523 230q17 7 44 1v7q-22 7-44 0z" fill="#b78a43" stroke="#261c15" stroke-width="2"/><path d="M566 241q16 0 15 8-2 6-15 4" fill="none" stroke="#261c15" stroke-width="2.5"/>
+ <!-- speech bubble -->
+ <path d="M390 22h154q27 0 27 26v14q0 30-30 31l-70 0q-6 33-23 50 10-26 7-51-31-1-58-5-28-5-28-31 0-34 29-34z" fill="#fffdf7" stroke="#211815" stroke-width="3"/>
+ <text x="477" y="59" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" font-weight="700" letter-spacing="2.5" fill="#281814">THIS IS FINE.</text>
+ <rect x="304" y="22" width="278" height="268" fill="url(#speck)" opacity=".45"/>
+</g>
+<rect x="19" y="22" width="277" height="269" fill="none" stroke="#17120f" stroke-width="2.8"/><rect x="304" y="22" width="278" height="269" fill="none" stroke="#17120f" stroke-width="2.8"/>
+</svg>

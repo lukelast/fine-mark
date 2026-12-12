@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 808 404">
+<defs>
+<style>
+.d{fill:#f2c94c;stroke:#1a1208;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
+.i{fill:#1a1208}
+.ln{fill:none;stroke:#1a1208;stroke-linejoin:round;stroke-linecap:round}
+</style>
+<clipPath id="a"><rect x="4" y="4" width="396" height="396"/></clipPath>
+<clipPath id="b"><rect x="408" y="4" width="396" height="396"/></clipPath>
+<path id="fo" d="M0 0c-16-22-20-52-8-74c-10-12-2-30 4-16c0-20 12-30 12-12c4-18 18-24 14-6c8-14 24-8 14 8c16-6 22 22 10 42c16 12 2 42-14 58z"/>
+<g id="fl">
+<use href="#fo" fill="#c62800" stroke="#1a1208" stroke-width="1.7" stroke-linejoin="round"/>
+<use href="#fo" fill="#ef6c00" transform="scale(.74)"/>
+<use href="#fo" fill="#ffe566" transform="scale(.42)"/>
+</g>
+<g id="fk">
+<use href="#fo" fill="#b71c1c" stroke="#1a1208" stroke-width="1.7" stroke-linejoin="round" transform="scale(1.15 .9)"/>
+<use href="#fo" fill="#ff8f00" transform="scale(.8 .68)"/>
+<use href="#fo" fill="#fff59d" transform="scale(.46 .4)"/>
+</g>
+</defs>
+<rect width="808" height="404" fill="#111"/>
+
+<!-- PANEL 1 -->
+<g clip-path="url(#a)">
+<rect x="4" y="4" width="396" height="396" fill="#f3e6c0"/>
+<path fill="#c9b48a" d="M4 272h396v128H4z"/>
+<path class="ln" stroke-width="2" d="M4 272h396"/>
+<!-- door -->
+<g transform="translate(162 98)">
+<rect x="0" y="0" width="78" height="174" rx="2" fill="#e8d5a8" stroke="#1a1208" stroke-width="2.2"/>
+<path class="ln" stroke-width="1.4" d="M8 8h62v158H8z"/>
+<circle cx="64" cy="88" r="4.2" fill="#8d6e3d" stroke="#1a1208" stroke-width="1.3"/>
+</g>
+<!-- back fire -->
+<use href="#fl" transform="translate(148 268) rotate(-18) scale(1.05)"/>
+<use href="#fk" transform="translate(252 272) rotate(16) scale(.95)"/>
+<use href="#fl" transform="translate(198 258) rotate(6) scale(.62)"/>
+<!-- left fire wall -->
+<use href="#fl" transform="translate(42 318) rotate(-8) scale(1.55)"/>
+<use href="#fk" transform="translate(68 248) rotate(14) scale(1.15)"/>
+<use href="#fl" transform="translate(28 188) rotate(-12) scale(1.35)"/>
+<use href="#fk" transform="translate(58 128) rotate(8) scale(1.05)"/>
+<use href="#fl" transform="translate(36 72) rotate(-16) scale(1.2)"/>
+<use href="#fl" transform="translate(88 298) rotate(22) scale(.72)"/>
+<use href="#fk" transform="translate(18 348) rotate(4) scale(.9)"/>
+<use href="#fl" transform="translate(96 168) rotate(-4) scale(.58)"/>
+<!-- right fire wall -->
+<use href="#fl" transform="translate(368 328) rotate(10) scale(1.6)"/>
+<use href="#fk" transform="translate(342 258) rotate(-12) scale(1.2)"/>
+<use href="#fl" transform="translate(380 192) rotate(8) scale(1.3)"/>
+<use href="#fk" transform="translate(348 122) rotate(-10) scale(1.1)"/>
+<use href="#fl" transform="translate(372 68) rotate(18) scale(1.15)"/>
+<use href="#fl" transform="translate(318 308) rotate(-20) scale(.78)"/>
+<use href="#fk" transform="translate(388 360) rotate(-6) scale(.95)"/>
+<!-- chair -->
+<g fill="#b08555" stroke="#1a1208" stroke-width="2.1" stroke-linejoin="round">
+<path d="M196 258v-58c0-14 18-22 46-22s46 8 46 22v58"/>
+<path class="ln" stroke-width="2" d="M212 200v58M242 188v70M272 200v58"/>
+</g>
+<!-- dog body -->
+<g class="d" transform="translate(238 168)">
+<ellipse cx="2" cy="86" rx="54" ry="40"/>
+<path d="M-36 58c-18 10-28 28-22 46c8 4 22-6 30-18z" stroke-width="0"/>
+</g>
+<!-- table -->
+<path fill="#c9a06a" stroke="#1a1208" stroke-width="2.3" stroke-linejoin="round" d="M46 296h312l-32-50H80z"/>
+<path fill="#a67c4e" stroke="#1a1208" stroke-width="2.3" stroke-linejoin="round" d="M46 296h312v22H46z"/>
+<path fill="#8d6842" d="M46 318h312v6H46z"/>
+<!-- mug -->
+<g transform="translate(98 248)">
+<path fill="#fffcf5" stroke="#1a1208" stroke-width="2.1" d="M4 12h30v42H4z"/>
+<ellipse cx="19" cy="12" rx="15" ry="7" fill="#fffcf5" stroke="#1a1208" stroke-width="2.1"/>
+<ellipse cx="19" cy="12" rx="11" ry="4.6" fill="#4a2a12"/>
+<path class="ln" stroke-width="3.2" d="M34 22c12 1 13 26-1 28"/>
+</g>
+<!-- dog head + arms -->
+<g transform="translate(238 168)">
+<!-- left arm to mug -->
+<path class="d" d="M-38 62c-22 14-48 28-72 36c-2 8 8 12 18 8c22-10 42-24 56-38z"/>
+<ellipse class="d" cx="-108" cy="100" rx="14" ry="10"/>
+<!-- right arm -->
+<path class="d" d="M32 64c16 12 28 24 36 38c8 2 12-8 6-14c-8-12-20-24-34-32z"/>
+<ellipse class="d" cx="68" cy="104" rx="13" ry="9"/>
+<!-- head silhouette -->
+<path class="d" d="M-8-44c12-6 28-4 38 8c10-16 32-14 34 4c1 8-8 12-14 9c18 10 26 30 18 48c-6 18-24 30-44 33c-20 4-44-4-56-20c-12-16-14-38-4-52c-10 0-24-12-16-26c8-12 22-6 22 4c4-12 12-18 22-16z"/>
+<!-- inner ears -->
+<ellipse fill="#e0b03a" cx="-30" cy="-40" rx="7" ry="9" transform="rotate(-28 -30 -40)"/>
+<ellipse fill="#e0b03a" cx="32" cy="-38" rx="6.5" ry="8.5" transform="rotate(24 32 -38)"/>
+<!-- muzzle line -->
+<path class="ln" stroke-width="1.7" d="M-22 6q24 14 42-2"/>
+<!-- eyes -->
+<ellipse class="i" cx="-14" cy="-8" rx="3.3" ry="3.8"/>
+<ellipse class="i" cx="12" cy="-7" rx="3.3" ry="3.8"/>
+<!-- nose -->
+<ellipse class="i" cx="1" cy="12" rx="6.2" ry="4.4"/>
+<!-- smile -->
+<path class="ln" stroke-width="1.8" d="M-12 24q14 10 26-2"/>
+</g>
+<!-- foreground fire -->
+<use href="#fl" transform="translate(58 392) rotate(-6) scale(1.05)"/>
+<use href="#fk" transform="translate(118 398) rotate(12) scale(.7)"/>
+<use href="#fl" transform="translate(330 396) rotate(8) scale(1.1)"/>
+<use href="#fk" transform="translate(372 390) rotate(-14) scale(.85)"/>
+<use href="#fl" transform="translate(22 300) rotate(-22) scale(.7)"/>
+<!-- smoke -->
+<path class="ln" stroke="#9a9080" stroke-width="3" opacity=".4" d="M40 70c8-22-4-40 8-62M72 48c6-18 2-36 10-52M360 60c-8-20 4-38-6-58"/>
+<!-- bubble -->
+<g>
+<ellipse cx="108" cy="64" rx="82" ry="40" fill="#fffef8" stroke="#1a1208" stroke-width="2.3"/>
+<path fill="#fffef8" stroke="#1a1208" stroke-width="2.3" d="M78 98c12 8 28 22 42 36c-22-18-40-22-54-20z"/>
+<text x="108" y="72" text-anchor="middle" font-family="Comic Sans MS,Chalkboard SE,Segoe Print,cursive" font-size="22" fill="#1a1208">This is fine.</text>
+</g>
+</g>
+
+<!-- PANEL 2 -->
+<g clip-path="url(#b)">
+<rect x="408" y="4" width="396" height="396" fill="#f3e6c0"/>
+<path fill="#c9b48a" d="M408 300h396v100H408z"/>
+<path class="ln" stroke-width="2" d="M408 300h396"/>
+<!-- back fire wash -->
+<use href="#fl" transform="translate(490 292) rotate(-10) scale(1.3)"/>
+<use href="#fk" transform="translate(720 286) rotate(12) scale(1.25)"/>
+<use href="#fl" transform="translate(608 278) rotate(4) scale(.8)"/>
+<!-- left fire -->
+<use href="#fl" transform="translate(448 360) rotate(-12) scale(1.9)"/>
+<use href="#fk" transform="translate(472 270) rotate(16) scale(1.45)"/>
+<use href="#fl" transform="translate(436 178) rotate(-8) scale(1.7)"/>
+<use href="#fk" transform="translate(458 88) rotate(10) scale(1.35)"/>
+<use href="#fl" transform="translate(500 140) rotate(-18) scale(.9)"/>
+<use href="#fl" transform="translate(430 330) rotate(20) scale(1.1)"/>
+<!-- right fire -->
+<use href="#fl" transform="translate(778 350) rotate(10) scale(1.85)"/>
+<use href="#fk" transform="translate(752 250) rotate(-14) scale(1.5)"/>
+<use href="#fl" transform="translate(786 160) rotate(8) scale(1.65)"/>
+<use href="#fk" transform="translate(760 72) rotate(-12) scale(1.4)"/>
+<use href="#fl" transform="translate(720 128) rotate(16) scale(.95)"/>
+<use href="#fl" transform="translate(790 320) rotate(-18) scale(1.15)"/>
+<!-- chair hint -->
+<path fill="#b08555" stroke="#1a1208" stroke-width="2.2" d="M560 250v-40c0-12 20-20 52-20s52 8 52 20v40"/>
+<!-- body -->
+<ellipse class="d" cx="612" cy="268" rx="78" ry="52"/>
+<!-- table crop -->
+<path fill="#c9a06a" stroke="#1a1208" stroke-width="2.4" stroke-linejoin="round" d="M430 328h356l-28-42H460z"/>
+<path fill="#a67c4e" stroke="#1a1208" stroke-width="2.4" d="M430 328h356v28H430z"/>
+<!-- mug -->
+<g transform="translate(478 286)">
+<path fill="#fffcf5" stroke="#1a1208" stroke-width="2.2" d="M4 14h34v48H4z"/>
+<ellipse cx="21" cy="14" rx="17" ry="8" fill="#fffcf5" stroke="#1a1208" stroke-width="2.2"/>
+<ellipse cx="21" cy="14" rx="12" ry="5" fill="#4a2a12"/>
+<path class="ln" stroke-width="3.4" d="M38 26c14 1 15 30-1 32"/>
+</g>
+<!-- melting dog -->
+<g transform="translate(618 148)">
+<!-- arms -->
+<path class="d" d="M-52 92c-28 18-58 32-90 40c0 10 12 14 22 8c26-12 50-26 68-44z"/>
+<ellipse class="d" cx="-138" cy="134" rx="16" ry="11"/>
+<path class="d" d="M48 96c22 16 40 32 50 50c10 2 14-10 6-18c-12-16-28-32-48-42z"/>
+<ellipse class="d" cx="98" cy="148" rx="15" ry="11"/>
+<!-- melting head: ears droop, chin drips -->
+<path class="d" d="M-36-52c-18-2-32 6-28 22c-22 8-36 28-32 52c4 22 22 38 8 70c-10 24-6 58-12 92c-4 22 16 26 18 8c2 20 18 22 16 2c4 16 20 8 14-18c12-36 8-70 22-92c18-12 36-6 48 8c14-6 22-24 16-42c-4-16-18-28-34-32c6-16-4-32-22-34c-8-14-24-18-36-12c-6-12-18-16-28-8z"/>
+<!-- extra wax drips -->
+<path class="d" d="M-8 48c-6 28-2 56-10 86c-4 16 10 18 12 4c4 14 16 10 12-8c6-28 2-54 8-78z"/>
+<path class="d" d="M18 44c4 22 0 44 8 68c4 14-8 16-10 4c-4 10-14 6-10-6c-6-20 0-42-4-64z"/>
+<!-- drooped inner ears -->
+<ellipse fill="#e0b03a" cx="-38" cy="-28" rx="8" ry="11" transform="rotate(-48 -38 -28)"/>
+<ellipse fill="#e0b03a" cx="28" cy="-30" rx="7.5" ry="10" transform="rotate(40 28 -30)"/>
+<!-- sagging muzzle -->
+<path class="ln" stroke-width="1.8" d="M-28 18q30 22 52 2"/>
+<!-- eyes: same vacant stare, slight droop -->
+<ellipse class="i" cx="-16" cy="-2" rx="4.2" ry="4.8"/>
+<ellipse class="i" cx="16" cy="2" rx="4.2" ry="4.8"/>
+<!-- nose slightly dropped -->
+<ellipse class="i" cx="2" cy="28" rx="7.2" ry="5"/>
+<!-- smile persists -->
+<path class="ln" stroke-width="2" d="M-14 42q16 12 30-2"/>
+</g>
+<!-- front fire -->
+<use href="#fl" transform="translate(456 400) rotate(-8) scale(1.2)"/>
+<use href="#fk" transform="translate(760 398) rotate(10) scale(1.25)"/>
+<use href="#fl" transform="translate(790 380) rotate(-16) scale(.9)"/>
+<use href="#fl" transform="translate(430 240) rotate(-28) scale(.85)"/>
+<use href="#fk" transform="translate(800 220) rotate(24) scale(.9)"/>
+<path class="ln" stroke="#8d8578" stroke-width="3.2" opacity=".35" d="M450 50c10-24-6-44 8-70M770 44c-10-22 6-40-8-66"/>
+</g>
+
+<!-- frames on top -->
+<rect x="2" y="2" width="400" height="400" fill="none" stroke="#111" stroke-width="4"/>
+<rect x="406" y="2" width="400" height="400" fill="none" stroke="#111" stroke-width="4"/>
+</svg>

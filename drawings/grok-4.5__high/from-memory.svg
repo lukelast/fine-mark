@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" fill="none">
+<!-- This Is Fine — two-panel, from memory -->
+<style>
+.o{stroke:#111;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.f{fill:#f4d7a0}.fk{fill:#2a2a2a}.fw{fill:#fff}.fl{fill:#f5a623}.fl2{fill:#e85d04}.fl3{fill:#ffdd57}
+.tb{fill:#c4a574}.wall{fill:#e8dcc8}.flr{fill:#b8a88a}.mug{fill:#fff}.txt{font:700 15px Comic Sans MS,Comic Sans,Chalkboard,sans-serif;fill:#111}
+</style>
+<!-- LEFT PANEL -->
+<g>
+<rect x="8" y="8" width="388" height="404" class="wall" stroke="#111" stroke-width="3"/>
+<rect x="8" y="320" width="388" height="92" class="flr" stroke="#111" stroke-width="2"/>
+<!-- wallpaper dots -->
+<g fill="#d4c4a8" opacity=".55">
+<circle cx="40" cy="40" r="3"/><circle cx="70" cy="55" r="3"/><circle cx="100" cy="38" r="3"/><circle cx="130" cy="52" r="3"/>
+<circle cx="160" cy="40" r="3"/><circle cx="190" cy="58" r="3"/><circle cx="220" cy="42" r="3"/><circle cx="250" cy="55" r="3"/>
+<circle cx="280" cy="38" r="3"/><circle cx="310" cy="50" r="3"/><circle cx="340" cy="42" r="3"/><circle cx="370" cy="56" r="3"/>
+<circle cx="50" cy="80" r="3"/><circle cx="90" cy="95" r="3"/><circle cx="140" cy="82" r="3"/><circle cx="200" cy="98" r="3"/>
+<circle cx="260" cy="85" r="3"/><circle cx="320" cy="92" r="3"/><circle cx="360" cy="80" r="3"/>
+</g>
+<!-- flames L -->
+<path class="fl2 o" d="M30 320c8-40 4-70 18-95 6 22 20 30 18 55 14-35 8-60 22-85 4 28 18 40 12 70 10-25 28-35 28 20v35H30z"/>
+<path class="fl o" d="M38 320c6-28 8-50 14-68 5 16 12 22 10 40 10-22 6-40 16-58 3 20 12 28 8 48 8-16 18-22 20 18v20H38z"/>
+<path class="fl3" d="M48 320c4-18 6-32 10-42 3 10 8 14 7 26 6-14 4-26 10-36 2 12 8 18 5 30 5-10 12-14 14 12v10H48z"/>
+<path class="fl2 o" d="M320 320c-6-45 2-75-12-105 8 20 22 28 24 52 10-40 2-65 18-95 2 30 16 42 10 72 12-28 26-32 30 20v56H320z"/>
+<path class="fl o" d="M330 320c-4-30 0-52-8-72 6 14 14 22 16 38 8-28 0-48 12-70 2 22 12 32 8 52 8-18 18-20 22 20v32H330z"/>
+<path class="fl3" d="M338 320c-2-18 0-30-5-42 4 10 10 14 11 26 5-16 0-28 8-40 1 14 8 20 5 32 5-12 12-14 14 14v10H338z"/>
+<path class="fl2 o" d="M200 60c-8 18-4 32-14 48 10-4 18 2 22 12 2-16 12-22 10-40 8 8 18 6 24 16-2-20-8-36-20-48-6 8-14 8-22 12z"/>
+<path class="fl o" d="M205 72c-4 10-2 18-8 28 6-2 10 2 12 8 2-10 8-14 6-24 5 4 10 4 14 10-2-12-6-20-12-28-4 4-8 4-12 6z"/>
+<!-- table -->
+<rect x="95" y="268" width="220" height="14" rx="2" class="tb o"/>
+<rect x="110" y="282" width="12" height="55" class="tb o"/>
+<rect x="288" y="282" width="12" height="55" class="tb o"/>
+<!-- chair hint -->
+<path class="o" fill="#8b7355" d="M168 250v55h28V250"/>
+<!-- dog body -->
+<ellipse cx="210" cy="255" rx="52" ry="38" class="f o"/>
+<!-- dog head -->
+<ellipse cx="208" cy="198" rx="42" ry="40" class="f o"/>
+<!-- snout -->
+<ellipse cx="208" cy="212" rx="22" ry="16" class="f o"/>
+<!-- ears -->
+<path class="fk o" d="M170 175c-8-28-2-48 12-52 6 12 8 28 4 48z"/>
+<path class="fk o" d="M246 175c8-28 2-48-12-52-6 12-8 28-4 48z"/>
+<!-- eye patches -->
+<ellipse cx="192" cy="190" rx="10" ry="11" class="fk"/>
+<ellipse cx="224" cy="190" rx="10" ry="11" class="fk"/>
+<!-- eyes -->
+<circle cx="194" cy="191" r="3.2" class="fw"/>
+<circle cx="226" cy="191" r="3.2" class="fw"/>
+<circle cx="194.5" cy="191.5" r="1.4" fill="#111"/>
+<circle cx="226.5" cy="191.5" r="1.4" fill="#111"/>
+<!-- nose -->
+<ellipse cx="208" cy="208" rx="5" ry="3.5" class="fk"/>
+<!-- mouth slight smile -->
+<path class="o" fill="none" d="M198 218c6 6 14 6 20 0"/>
+<!-- arm on table -->
+<path class="f o" d="M165 248c-8 8-18 18-12 28 14 2 28-6 36-14"/>
+<path class="f o" d="M250 250c10 6 22 14 18 26-12 4-28-2-38-12"/>
+<!-- mug -->
+<rect x="248" y="248" width="28" height="24" rx="3" class="mug o"/>
+<path class="o" fill="none" d="M276 252c8 0 10 6 10 10s-2 10-10 10"/>
+<ellipse cx="262" cy="248" rx="14" ry="4" fill="#6f4e37" stroke="#111" stroke-width="1.5"/>
+<!-- hat-ish head top spot -->
+<ellipse cx="208" cy="168" rx="14" ry="8" class="fk" opacity=".9"/>
+<!-- speech bubble -->
+<path class="fw o" d="M95 95h130a12 12 0 0 1 12 12v36a12 12 0 0 1-12 12h-70l-14 18-2-18H95a12 12 0 0 1-12-12v-36a12 12 0 0 1 12-12z"/>
+<text x="108" y="128" class="txt">This is fine.</text>
+</g>
+<!-- RIGHT PANEL -->
+<g transform="translate(400,0)">
+<rect x="8" y="8" width="388" height="404" class="wall" stroke="#111" stroke-width="3"/>
+<rect x="8" y="320" width="388" height="92" class="flr" stroke="#111" stroke-width="2"/>
+<g fill="#d4c4a8" opacity=".35">
+<circle cx="40" cy="40" r="3"/><circle cx="70" cy="55" r="3"/><circle cx="100" cy="38" r="3"/><circle cx="160" cy="40" r="3"/>
+<circle cx="220" cy="42" r="3"/><circle cx="280" cy="38" r="3"/><circle cx="340" cy="42" r="3"/>
+</g>
+<!-- heavy flames R -->
+<path class="fl2 o" d="M20 330c10-55 0-95 22-130 8 30 28 40 24 75 18-50 6-85 30-120 6 40 24 55 16 95 16-40 36-45 40 25v55H20z"/>
+<path class="fl o" d="M32 330c8-40 6-70 16-95 6 22 16 32 14 55 12-32 6-55 20-80 4 28 16 40 12 65 10-22 22-28 24 25v30H32z"/>
+<path class="fl3" d="M48 330c5-24 6-42 12-58 4 14 10 20 9 36 8-20 4-36 14-50 2 18 10 26 7 42 6-14 14-18 16 18v12H48z"/>
+<path class="fl2 o" d="M140 330c6-60-8-100 10-145 12 35 30 45 28 85 14-55 0-95 22-135 4 45 22 60 14 100 14-45 32-50 36 30v65H140z"/>
+<path class="fl o" d="M155 330c4-42 0-72 10-100 8 24 18 34 16 58 10-36 2-60 16-88 3 30 14 42 10 70 8-24 20-28 22 28v32H155z"/>
+<path class="fl3" d="M168 330c3-26 2-44 8-62 4 14 10 20 9 38 6-22 2-38 12-54 2 18 10 26 7 44 6-16 14-18 16 20v14H168z"/>
+<path class="fl2 o" d="M250 330c-4-55 10-95-6-140 14 32 32 42 34 80 12-55-2-95 18-140 6 48 24 62 16 105 16-42 34-45 40 30v65H250z"/>
+<path class="fl o" d="M265 330c-2-40 6-70-2-98 10 22 20 32 22 55 8-36-2-60 12-90 4 32 16 44 12 72 10-24 22-26 26 28v33H265z"/>
+<path class="fl3" d="M278 330c0-24 4-42 0-58 6 12 12 18 14 34 4-20-2-36 8-52 3 18 12 26 8 44 6-14 14-16 18 18v14H278z"/>
+<path class="fl2 o" d="M340 330c-8-50 0-85-14-120 10 25 24 35 26 65 8-40 0-70 14-105 4 35 18 48 12 80 12-30 24-32 28 25v55H340z"/>
+<path class="fl o" d="M350 330c-4-32 2-55-8-78 8 16 16 24 18 42 6-26 0-45 10-68 3 24 12 34 8 55 8-16 16-18 20 22v27H350z"/>
+<!-- ceiling/smoke flames -->
+<path class="fl2 o" d="M80 40c-10 25-2 45-16 65 14-2 24 8 28 20 4-22 16-30 12-52 12 10 26 6 34 22-4-28-14-48-30-65-10 10-18 8-28 10z"/>
+<path class="fl o" d="M90 55c-6 14 0 26-8 38 8 0 14 6 16 12 2-12 10-18 8-30 7 6 14 4 18 12-2-16-8-28-16-38-6 6-12 4-18 6z"/>
+<path class="fl2 o" d="M200 25c-12 28 0 50-18 75 16-4 28 6 32 22 2-24 18-34 14-58 14 12 28 8 38 24-6-30-16-52-34-70-12 12-20 8-32 7z"/>
+<path class="fl o" d="M210 42c-6 16 2 28-8 42 8-2 15 6 18 14 2-14 10-20 8-34 8 6 16 4 20 14-4-18-10-30-18-42-7 6-14 4-20 6z"/>
+<path class="fl2 o" d="M310 35c-8 22 2 42-12 62 12-2 22 8 26 18 2-18 14-26 10-46 10 8 22 4 28 16-2-24-10-42-24-55-8 8-16 6-28 5z"/>
+<!-- table -->
+<rect x="95" y="268" width="220" height="14" rx="2" class="tb o"/>
+<rect x="110" y="282" width="12" height="55" class="tb o"/>
+<rect x="288" y="282" width="12" height="55" class="tb o"/>
+<path class="o" fill="#8b7355" d="M168 250v55h28V250"/>
+<!-- dog body slightly slumped -->
+<ellipse cx="210" cy="258" rx="54" ry="36" class="f o"/>
+<!-- dog head — slightly lower / wilted -->
+<ellipse cx="210" cy="205" rx="44" ry="38" class="f o"/>
+<ellipse cx="210" cy="218" rx="24" ry="15" class="f o"/>
+<!-- ears drooped -->
+<path class="fk o" d="M172 188c-14-18-18-40-6-52 4 14 10 28 12 44z"/>
+<path class="fk o" d="M248 188c14-18 18-40 6-52-4 14-10 28-12 44z"/>
+<!-- eye patches -->
+<ellipse cx="194" cy="198" rx="11" ry="12" class="fk"/>
+<ellipse cx="226" cy="198" rx="11" ry="12" class="fk"/>
+<!-- tired/worried eyes -->
+<ellipse cx="196" cy="200" rx="3.5" ry="2.8" class="fw"/>
+<ellipse cx="228" cy="200" rx="3.5" ry="2.8" class="fw"/>
+<circle cx="196.5" cy="200.5" r="1.3" fill="#111"/>
+<circle cx="228.5" cy="200.5" r="1.3" fill="#111"/>
+<!-- worried brows -->
+<path class="o" fill="none" stroke-width="2" d="M184 188c6-4 14-4 20 0"/>
+<path class="o" fill="none" stroke-width="2" d="M216 188c6-4 14-4 20 0"/>
+<!-- nose -->
+<ellipse cx="210" cy="214" rx="5.5" ry="3.5" class="fk"/>
+<!-- grimace / sweat smile -->
+<path class="o" fill="none" d="M198 226c6 4 16 4 22 0"/>
+<!-- sweat drops -->
+<path fill="#7ec8e3" stroke="#111" stroke-width="1.2" d="M255 175c0 8-6 14-6 14s-6-6-6-14a6 6 0 1 1 12 0z"/>
+<path fill="#7ec8e3" stroke="#111" stroke-width="1.2" d="M168 170c0 6-5 11-5 11s-5-5-5-11a5 5 0 1 1 10 0z"/>
+<!-- arms -->
+<path class="f o" d="M162 252c-10 10-22 20-14 30 16 0 32-8 40-16"/>
+<path class="f o" d="M255 252c12 8 26 16 20 28-14 4-32-2-42-14"/>
+<!-- mug -->
+<rect x="250" y="250" width="28" height="24" rx="3" class="mug o"/>
+<path class="o" fill="none" d="M278 254c8 0 10 6 10 10s-2 10-10 10"/>
+<ellipse cx="264" cy="250" rx="14" ry="4" fill="#6f4e37" stroke="#111" stroke-width="1.5"/>
+<!-- head spot -->
+<ellipse cx="210" cy="176" rx="15" ry="8" class="fk" opacity=".9"/>
+<!-- melting drip on face -->
+<path class="f o" d="M230 230c2 10 0 18-2 22" fill="none"/>
+<!-- speech bubble -->
+<path class="fw o" d="M95 95h130a12 12 0 0 1 12 12v36a12 12 0 0 1-12 12h-70l-14 18-2-18H95a12 12 0 0 1-12-12v-36a12 12 0 0 1 12-12z"/>
+<text x="108" y="128" class="txt">This is fine.</text>
+<!-- ember bits -->
+<g fill="#e85d04">
+<circle cx="60" cy="200" r="2.5"/><circle cx="120" cy="150" r="2"/><circle cx="300" cy="180" r="2.5"/><circle cx="360" cy="220" r="2"/>
+<circle cx="180" cy="100" r="2"/><circle cx="90" cy="250" r="1.8"/>
+</g>
+</g>
+</svg>

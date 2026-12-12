@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 310" width="920" height="310">
+<defs>
+<clipPath id="a"><rect x="6" y="6" width="448" height="298"/></clipPath>
+<clipPath id="b"><rect x="466" y="6" width="448" height="298"/></clipPath>
+<g id="f"><path d="M0 0C-22-18-18-42-10-58-6-44-2-40 2-48 2-66 8-80 18-92 18-72 24-62 30-50 36-64 34-76 28-88 48-70 52-32 34-14 24-4 10 2 0 0Z" fill="#f26a1b" stroke="#7a1f08" stroke-width="2"/><path d="M4-4C-8-16-7-32-2-44 2-34 6-32 8-42 10-54 16-62 22-68 21-54 26-46 28-36 34-22 26-6 14-2 10 0 6-1 4-4Z" fill="#ffb627"/><path d="M10-6C4-14 6-24 11-32 14-24 19-22 20-30 27-20 24-8 16-5Z" fill="#ffe66d"/></g>
+<g id="s"><ellipse cx="0" cy="0" rx="34" ry="16" fill="#5b5b5b" opacity=".55"/><ellipse cx="22" cy="-8" rx="26" ry="13" fill="#777" opacity=".5"/></g>
+</defs>
+<!-- PANEL 1 -->
+<g clip-path="url(#a)">
+<rect x="6" y="6" width="448" height="298" fill="#d9c27a"/>
+<rect x="6" y="205" width="448" height="99" fill="#8a5a33"/>
+<path d="M6 205H454M30 304 90 205M150 304 190 205M280 304 300 205M400 304 380 205" stroke="#5d3a1e" stroke-width="2"/>
+<!-- window & door hints -->
+<rect x="330" y="38" width="82" height="92" fill="#a85f2a" stroke="#3b2412" stroke-width="3"/><path d="M371 38V130M330 84h82" stroke="#3b2412" stroke-width="3"/>
+<rect x="28" y="55" width="70" height="120" fill="#b07a3e" stroke="#3b2412" stroke-width="3"/><circle cx="88" cy="118" r="4" fill="#222"/>
+<!-- smoke -->
+<use href="#s" transform="translate(90 28) scale(1.4 1)"/><use href="#s" transform="translate(250 20) scale(1.8 1)"/><use href="#s" transform="translate(400 26)"/>
+<!-- flames back wall -->
+<use href="#f" transform="translate(18 210) scale(1.3 1.6)"/><use href="#f" transform="translate(62 190) scale(.9 1.3)"/><use href="#f" transform="translate(105 215) scale(1.1 1.2)"/><use href="#f" transform="translate(300 205) scale(1.2 1.5)"/><use href="#f" transform="translate(355 190) scale(.9 1.4)"/><use href="#f" transform="translate(405 215) scale(1.3 1.6)"/><use href="#f" transform="translate(250 120) scale(.7)"/><use href="#f" transform="translate(405 110) scale(.8)"/>
+<!-- chair -->
+<path d="M132 178v78M132 178h52M184 190v66M126 256h64" stroke="#4a2c14" stroke-width="6" fill="none"/>
+<!-- dog body seated -->
+<path d="M158 158c-18 18-22 52-12 78 5 14 18 22 34 22h36c12 0 18-8 16-18-2-12-13-16-25-17 12-20 12-48 2-65-10-15-36-15-51 0Z" fill="#d99a4e" stroke="#2b1a0c" stroke-width="3"/>
+<path d="M200 198c22-4 38 2 48 12" stroke="#2b1a0c" stroke-width="5" fill="none" stroke-linecap="round"/>
+<!-- dog head -->
+<ellipse cx="182" cy="126" rx="42" ry="38" fill="#e0a75a" stroke="#2b1a0c" stroke-width="3"/>
+<path d="M146 112c-14-4-22 8-18 24 3 14 14 24 24 20 8-4 6-34-6-44Z" fill="#a96f35" stroke="#2b1a0c" stroke-width="3"/>
+<path d="M214 122c22-6 42 2 50 13 6 9 2 20-9 25-16 7-40 4-50-8-8-10-3-26 9-30Z" fill="#e8b06a" stroke="#2b1a0c" stroke-width="3"/>
+<ellipse cx="258" cy="140" rx="10" ry="8" fill="#1a1a1a"/>
+<path d="M252 152c-8 7-22 8-32 3" stroke="#2b1a0c" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+<ellipse cx="176" cy="118" rx="11" ry="14" fill="#fff" stroke="#2b1a0c" stroke-width="2.5"/><ellipse cx="202" cy="118" rx="11" ry="14" fill="#fff" stroke="#2b1a0c" stroke-width="2.5"/><circle cx="172" cy="122" r="3.5" fill="#111"/><circle cx="198" cy="122" r="3.5" fill="#111"/>
+<!-- hat -->
+<path d="M150 96c2-16 16-26 32-25 14 1 24 11 25 25z" fill="#5a4632" stroke="#211609" stroke-width="3"/><ellipse cx="178" cy="97" rx="36" ry="7" fill="#3e2f20" stroke="#211609" stroke-width="2"/>
+<!-- table -->
+<path d="M118 210h240l-12 16H130Z" fill="#7a4a22" stroke="#2b1a0c" stroke-width="3"/>
+<path d="M150 226v62M322 226v62M150 288h172" stroke="#3b2412" stroke-width="6"/>
+<!-- mug -->
+<path d="M268 182h30v28h-30Z" fill="#f4f1e6" stroke="#222" stroke-width="2.5"/><path d="M298 188c10-2 14 4 11 10-2 5-7 7-11 5" fill="none" stroke="#222" stroke-width="2.5"/><path d="M276 176c-3-6 3-8 0-14M288 176c-3-6 3-8 0-14" stroke="#666" stroke-width="2" fill="none"/>
+<!-- flames front / floor -->
+<use href="#f" transform="translate(20 304) scale(1 1.1)"/><use href="#f" transform="translate(90 306) scale(.8 .9)"/><use href="#f" transform="translate(330 306) scale(1 1.1)"/><use href="#f" transform="translate(410 304) scale(.85 1)"/><use href="#f" transform="translate(360 205) scale(.6 .7)"/>
+<!-- speech -->
+<path d="M238 78 212 104 250 98Z" fill="#fff" stroke="#111" stroke-width="2.5"/>
+<ellipse cx="300" cy="62" rx="82" ry="34" fill="#fff" stroke="#111" stroke-width="3"/>
+<text x="300" y="70" text-anchor="middle" font-family="'Comic Sans MS',Arial,sans-serif" font-size="26" fill="#111">This is fine.</text>
+</g>
+<!-- PANEL 2 close-up -->
+<g clip-path="url(#b)">
+<rect x="466" y="6" width="448" height="298" fill="#d9c27a"/>
+<use href="#s" transform="translate(560 26) scale(2 1)"/><use href="#s" transform="translate(820 22) scale(1.8 1)"/>
+<use href="#f" transform="translate(470 300) scale(1.4 2)"/><use href="#f" transform="translate(530 290) scale(1 1.6)"/><use href="#f" transform="translate(840 300) scale(1.4 2)"/><use href="#f" transform="translate(790 280) scale(1 1.5)"/><use href="#f" transform="translate(885 180) scale(.9 1.3)"/><use href="#f" transform="translate(475 170) scale(.8 1.2)"/>
+<!-- neck/body hint -->
+<path d="M610 260c10 22 30 38 66 44h90c-8-22-24-38-44-48Z" fill="#d99a4e" stroke="#2b1a0c" stroke-width="3"/>
+<!-- big head -->
+<ellipse cx="676" cy="158" rx="118" ry="108" fill="#e0a75a" stroke="#2b1a0c" stroke-width="4"/>
+<!-- ear left floppy -->
+<path d="M580 116c-26-10-48 12-44 46 3 30 24 52 44 48 18-4 20-76 0-94Z" fill="#a96f35" stroke="#2b1a0c" stroke-width="4"/>
+<!-- muzzle -->
+<path d="M740 150c44-12 90-2 110 22 14 17 10 38-10 50-32 19-90 14-114-12-20-22-12-52 14-60Z" fill="#eab26c" stroke="#2b1a0c" stroke-width="4"/>
+<ellipse cx="842" cy="182" rx="22" ry="17" fill="#141414"/>
+<path d="M828 204c-14 14-44 19-68 11" stroke="#2b1a0c" stroke-width="4" fill="none" stroke-linecap="round"/>
+<!-- eyes wide, looking aside -->
+<ellipse cx="648" cy="138" rx="27" ry="36" fill="#fff" stroke="#2b1a0c" stroke-width="4"/><ellipse cx="714" cy="138" rx="27" ry="36" fill="#fff" stroke="#2b1a0c" stroke-width="4"/><circle cx="636" cy="148" r="7" fill="#111"/><circle cx="702" cy="148" r="7" fill="#111"/>
+<!-- hat -->
+<path d="M588 72c4-32 34-52 66-50 30 2 50 22 52 50Z" fill="#5a4632" stroke="#211609" stroke-width="4"/><ellipse cx="646" cy="74" rx="78" ry="13" fill="#3e2f20" stroke="#211609" stroke-width="3"/>
+<use href="#f" transform="translate(500 306) scale(.8 .9)"/><use href="#f" transform="translate(860 306) scale(.8 .9)"/>
+</g>
+<rect x="6" y="6" width="448" height="298" fill="none" stroke="#111" stroke-width="5"/>
+<rect x="466" y="6" width="448" height="298" fill="none" stroke="#111" stroke-width="5"/>
+</svg>

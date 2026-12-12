@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320">
+  <defs>
+    <clipPath id="p1"><rect x="8" y="7" width="306" height="306"/></clipPath>
+    <clipPath id="p2"><rect x="326" y="7" width="306" height="306"/></clipPath>
+  </defs>
+  <rect width="640" height="320" fill="#fff"/>
+
+  <!-- PANEL 1 -->
+  <g clip-path="url(#p1)" stroke="#1a1410" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Room Wall & Floor -->
+    <rect x="8" y="7" width="306" height="236" fill="#e2d1a7" stroke="none"/>
+    <path d="M36 70 H102 V243 H36 Z" fill="#d4bf8e" stroke="#8a7954" stroke-width="1.5"/>
+    <path d="M44 78 H94 V145 H44 Z" fill="#cbb37e" stroke="#8a7954" stroke-width="1.2"/>
+    <rect x="8" y="243" width="306" height="70" fill="#b88452" stroke="none"/>
+    <line x1="8" y1="243" x2="314" y2="243" stroke="#5c3d20" stroke-width="2"/>
+
+    <!-- Back Flames Left -->
+    <path d="M8 250 C14 215,10 185,26 155 C28 178,36 182,44 150 C48 128,60 112,62 96 C68 122,82 135,84 162 C92 146,104 142,108 168 C114 195,112 225,108 250 Z" fill="#e85d1a"/>
+    <path d="M18 250 C22 225,24 198,35 178 C40 194,48 192,55 162 C61 142,66 132,68 118 C73 142,80 158,82 182 C89 170,95 174,96 196 C100 218,98 238,94 250 Z" fill="#f7a623" stroke="none"/>
+    <path d="M32 250 C36 228,42 208,52 192 C58 205,64 198,67 175 C72 192,76 212,78 250 Z" fill="#fce055" stroke="none"/>
+
+    <!-- Back Flames Right -->
+    <path d="M192 252 C190 215,200 180,214 155 C218 175,228 170,236 132 C244 102,254 92,258 76 C264 108,278 120,282 148 C292 128,302 122,314 145 L314 252 Z" fill="#e85d1a"/>
+    <path d="M206 252 C208 220,218 190,228 172 C234 188,242 180,248 148 C254 126,260 115,263 102 C268 128,276 144,280 168 C290 152,298 152,306 172 L308 252 Z" fill="#f7a623" stroke="none"/>
+    <path d="M225 252 C228 226,238 204,248 188 C254 198,260 185,264 162 C270 182,276 205,280 252 Z" fill="#fce055" stroke="none"/>
+
+    <!-- Chair -->
+    <path d="M84 172 L89 235 M95 170 L99 235" stroke="#6e431e" stroke-width="5"/>
+    <path d="M78 170 Q91 162 103 170" fill="none" stroke="#8c5628" stroke-width="7"/>
+    <path d="M78 170 Q91 162 103 170" fill="none" stroke="#1a1410" stroke-width="2"/>
+    <path d="M84 236 L80 282 M100 238 L98 278 M134 236 L138 282 M145 234 L149 275" stroke="#6e431e" stroke-width="4.5"/>
+    <path d="M82 230 L146 226 L150 236 L84 240 Z" fill="#9c6334"/>
+
+    <!-- Table -->
+    <path d="M174 214 L170 286 M192 214 L190 278 M252 212 L256 286 M266 210 L269 276" stroke="#6e431e" stroke-width="5"/>
+    <path d="M164 202 Q218 196 274 202 L274 212 Q218 216 164 212 Z" fill="#a86d3b"/>
+
+    <!-- Question Hound (Panel 1) -->
+    <!-- Body -->
+    <path d="M106 172 C98 192,98 218,104 232 L144 230 C148 210,145 186,138 170 Z" fill="#d9a05b"/>
+    <!-- Legs on chair -->
+    <path d="M126 226 C138 228,148 232,150 245 C151 254,148 262,140 264 C134 265,132 256,134 245 L118 236" fill="#d9a05b"/>
+    <!-- Head & Snout -->
+    <path d="M110 156 C104 138,114 118,132 117 C146 116,154 126,156 135 C164 136,174 138,175 147 C176 155,168 160,154 161 C146 167,132 172,118 168 Z" fill="#d9a05b"/>
+    <!-- Ear -->
+    <path d="M112 136 C102 140,100 160,108 166 C115 168,120 156,118 142 Z" fill="#593a22"/>
+    <!-- Bowler Hat -->
+    <path d="M114 121 C116 105,144 103,148 120 Z" fill="#3d2817"/>
+    <path d="M106 122 Q132 116 156 120 Q132 126 106 122 Z" fill="#3d2817"/>
+    <!-- Eyes -->
+    <ellipse cx="136" cy="135" rx="6.5" ry="7.5" fill="#fff"/>
+    <ellipse cx="151" cy="134" rx="6.5" ry="7.5" fill="#fff"/>
+    <circle cx="138" cy="135" r="2" fill="#1a1410" stroke="none"/>
+    <circle cx="153" cy="134" r="2" fill="#1a1410" stroke="none"/>
+    <!-- Nose & Smile -->
+    <ellipse cx="173" cy="143" rx="4.2" ry="3.2" fill="#1a1410" stroke="none"/>
+    <path d="M167 152 Q158 158 148 154" fill="none" stroke-width="1.8"/>
+    <!-- Arm & Mug -->
+    <path d="M134 180 C148 188,162 192,175 190 C179 190,180 198,174 200 C158 202,142 198,128 192" fill="#d9a05b"/>
+    <!-- White Coffee Mug -->
+    <path d="M196 181 C202 181,203 195,196 196" fill="none" stroke-width="2.5"/>
+    <rect x="176" y="176" width="20" height="24" rx="2" fill="#f7f5f0"/>
+    <ellipse cx="186" cy="176" rx="10" ry="3" fill="#e6e1d5"/>
+    <!-- Fingers wrapping mug -->
+    <path d="M174 185 Q181 185 181 189 Q181 193 174 193" fill="#d9a05b"/>
+
+    <!-- Foreground Flames -->
+    <path d="M8 313 L8 265 C18 278,24 270,30 255 C38 275,46 280,55 268 C62 285,72 282,80 296 C88 282,98 288,108 313 Z" fill="#e85d1a"/>
+    <path d="M14 313 L14 282 C22 292,28 284,32 272 C40 288,48 292,54 282 C62 296,72 296,86 313 Z" fill="#f7a623" stroke="none"/>
+    <path d="M210 313 C220 290,228 288,236 296 C244 278,254 282,260 264 C270 282,278 276,286 254 C294 275,304 268,314 252 L314 313 Z" fill="#e85d1a"/>
+    <path d="M224 313 C232 298,240 296,248 302 C254 288,262 292,266 278 C274 292,282 288,288 272 C296 288,304 284,314 272 L314 313 Z" fill="#f7a623" stroke="none"/>
+
+    <!-- Smoke Clouds (Top) -->
+    <path d="M8 7 L314 7 L314 98 C295 108,272 100,262 84 C244 92,224 84,218 68 C198 78,176 72,168 58 C148 68,125 65,116 52 C96 68,72 68,60 56 C44 76,20 82,8 72 Z" fill="#7d736a"/>
+    <path d="M22 42 Q42 52 58 38 M124 34 Q146 46 164 32 M224 44 Q248 56 268 42" fill="none" stroke="#59514a" stroke-width="2"/>
+  </g>
+  <rect x="8" y="7" width="306" height="306" fill="none" stroke="#111" stroke-width="3"/>
+
+  <!-- PANEL 2 -->
+  <g clip-path="url(#p2)" stroke="#1a1410" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Warm Glowing Wall -->
+    <rect x="326" y="7" width="306" height="306" fill="#e0b575" stroke="none"/>
+
+    <!-- Background Flames Left & Right -->
+    <path d="M326 313 L326 145 C340 165,346 150,354 125 C364 162,374 172,388 205 L388 313 Z" fill="#e85d1a"/>
+    <path d="M326 313 L326 175 C338 192,344 180,352 155 C360 185,368 195,378 228 L378 313 Z" fill="#f7a623" stroke="none"/>
+    <path d="M510 313 C515 260,526 225,538 195 C546 215,556 205,564 162 C574 132,586 118,592 98 C600 135,615 148,632 165 L632 313 Z" fill="#e85d1a"/>
+    <path d="M528 313 C534 270,542 240,552 218 C558 232,566 222,572 185 C580 160,588 145,594 128 C602 158,614 172,632 188 L632 313 Z" fill="#f7a623" stroke="none"/>
+    <path d="M550 313 C556 280,564 256,574 238 C580 248,588 234,594 205 C602 225,612 248,622 313 Z" fill="#fce055" stroke="none"/>
+
+    <!-- Smoke Clouds (Top-Left) -->
+    <path d="M326 7 L515 7 C510 35,492 52,468 48 C452 68,424 72,404 58 C388 82,360 88,342 74 C334 84,328 88,326 88 Z" fill="#7d736a"/>
+    <path d="M346 42 Q372 56 396 38 M418 32 Q445 45 466 28" fill="none" stroke="#59514a" stroke-width="2"/>
+
+    <!-- Question Hound (Panel 2 Close-up) -->
+    <!-- Torso -->
+    <path d="M364 313 C362 262,374 222,395 208 L458 205 C475 225,482 265,480 313 Z" fill="#d9a05b"/>
+    <!-- Head & Snout -->
+    <path d="M380 198 C368 164,382 112,422 108 C455 105,474 125,478 146 C496 148,518 152,520 172 C522 190,502 200,476 202 C460 218,425 226,396 216 Z" fill="#d9a05b"/>
+    <!-- Ear -->
+    <path d="M388 150 C368 158,365 198,382 208 C395 212,404 188,398 162 Z" fill="#593a22"/>
+    <!-- Bowler Hat -->
+    <path d="M392 116 C396 82,456 80,462 114 Z" fill="#3d2817"/>
+    <path d="M376 118 Q428 106 476 115 Q428 128 376 118 Z" fill="#3d2817"/>
+    <!-- Eyes -->
+    <ellipse cx="436" cy="146" rx="13" ry="15" fill="#fff"/>
+    <ellipse cx="468" cy="144" rx="13" ry="15" fill="#fff"/>
+    <circle cx="440" cy="147" r="3.5" fill="#1a1410" stroke="none"/>
+    <circle cx="472" cy="145" r="3.5" fill="#1a1410" stroke="none"/>
+    <!-- Nose & Calm Smile -->
+    <ellipse cx="514" cy="164" rx="8.5" ry="6" fill="#1a1410" stroke="none"/>
+    <path d="M505 184 Q485 196 462 188" fill="none" stroke-width="2.4"/>
+
+    <!-- Arm & Mug (Panel 2) -->
+    <path d="M405 248 C428 265,452 268,475 262 L475 284 C446 290,415 282,394 265" fill="#d9a05b"/>
+    <!-- White Mug -->
+    <path d="M518 242 C532 242,534 270,518 272" fill="none" stroke-width="4.5"/>
+    <rect x="476" y="232" width="42" height="50" rx="4" fill="#f7f5f0"/>
+    <ellipse cx="497" cy="232" rx="21" ry="5.5" fill="#e6e1d5"/>
+    <!-- Paw holding mug -->
+    <path d="M468 250 C482 248,488 254,488 262 C488 270,482 276,468 275" fill="#d9a05b"/>
+    <path d="M475 258 L485 258 M475 266 L485 266" fill="none" stroke-width="1.8"/>
+
+    <!-- Foreground Flames Panel 2 -->
+    <path d="M326 313 L326 262 C338 278,348 272,356 254 C366 276,376 284,392 313 Z" fill="#e85d1a"/>
+    <path d="M555 313 C568 286,580 288,590 264 C600 284,614 275,632 252 L632 313 Z" fill="#e85d1a"/>
+
+    <!-- Speech Bubble -->
+    <path d="M492 32 C492 18,618 18,618 32 L618 82 C618 96,555 98,530 95 L502 126 L512 94 C495 92,492 88,492 82 Z" fill="#fff"/>
+    <text x="555" y="54" text-anchor="middle" font-family="Comic Sans MS, Chalkboard SE, Arial, sans-serif" font-size="20" font-weight="bold" fill="#111" stroke="none">THIS IS</text>
+    <text x="555" y="78" text-anchor="middle" font-family="Comic Sans MS, Chalkboard SE, Arial, sans-serif" font-size="20" font-weight="bold" fill="#111" stroke="none">FINE.</text>
+  </g>
+  <rect x="326" y="7" width="306" height="306" fill="none" stroke="#111" stroke-width="3"/>
+</svg>
